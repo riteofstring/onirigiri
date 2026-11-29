@@ -14,8 +14,6 @@ manager, it lays panes out on a canvas that scrolls instead of squeezing them in
 
 <p align="center"><strong><a href="https://onirigiri.dev">Try the live demo →</a></strong></p>
 
-<p align="center"><sub>Footage: <em>Sintel</em> trailer (Blender Foundation, CC BY 3.0), <em>Elephants Dream</em> (Orange Open Movie Project, CC BY 2.5), Earth timelapse (ESA/Alexander Gerst, CC BY-SA 3.0 IGO).</sub></p>
-
 Onirigiri is in **beta**. The API is settling; see [Known issues](#known-issues).
 
 ## Browser support
@@ -463,6 +461,14 @@ Run `pnpm dev:1d` or `pnpm dev:2d`; see [Development](docs/guide/development.md)
   pane content that contains form controls schedules a password-manager scan
   about 100 ms later, which can drop a frame if motion has started.
 - Captured text can differ from native text at glyph edges on Linux.
+
+## Credits
+
+The GIF at the top shows the _Sintel_ trailer (Blender Foundation,
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), _Elephants Dream_
+(Orange Open Movie Project, [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/))
+and an Earth timelapse (ESA/Alexander Gerst,
+[CC BY-SA 3.0 IGO](https://creativecommons.org/licenses/by-sa/3.0/igo/)).
 
 ## License
 
