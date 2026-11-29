@@ -5,7 +5,16 @@
 Onirigiri is a React window system for spatially arranged panes. You supply pane
 content; Onirigiri supplies tiled columns and rows, keyboard navigation and
 rearrangement, a zoomable overview, resizing, maximization, a compact mobile
-pager and serializable layouts.
+pager and serializable layouts. Like the [niri](https://github.com/YaLTeR/niri) window
+manager, it lays panes out on a canvas that scrolls instead of squeezing them into one screen.
+
+<p align="center">
+  <a href="https://onirigiri.dev"><img src="https://raw.githubusercontent.com/riteofstring/onirigiri/main/docs/images/overview.gif" alt="Three panes playing video, music and an Earth timelapse zoom out to the overview of a workspace with dozens of panes" width="880"></a>
+</p>
+
+<p align="center"><strong><a href="https://onirigiri.dev">Try the live demo →</a></strong></p>
+
+<p align="center"><sub>Footage: <em>Sintel</em> trailer (Blender Foundation, CC BY 3.0), <em>Elephants Dream</em> (Orange Open Movie Project, CC BY 2.5), Earth timelapse (ESA/Alexander Gerst, CC BY-SA 3.0 IGO).</sub></p>
 
 Onirigiri is in **beta**. The API is settling; see [Known issues](#known-issues).
 
