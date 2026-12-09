@@ -632,7 +632,16 @@ export class WorkspaceLikeLayoutEngine
     const verticalAnchorOffset =
       focusAnchor === "start" && this.compactLayout
         ? box.y - this.renderScene().padding
-        : box.y + box.height / 2 - viewport.height / 2;
+        : this.centeredGridCellOffset(box, viewport.height, (split) =>
+            this.gridCellBoxForGeometry({
+              cursor: { ...normalizedCursor, split },
+              geometry: columnGeometry,
+              inlineOffset: this.compactInlinePadding(viewport.width),
+              maximizedPaneId,
+              rowGeometry,
+              viewport,
+            }),
+          );
     return {
       horizontalAnchorOffset,
       scrollColumn,
@@ -692,6 +701,30 @@ export class WorkspaceLikeLayoutEngine
       x: xOffset + cell.x * metrics.scale,
       y: yOffset + cell.y * metrics.scale,
     };
+  }
+
+  private centeredGridCellOffset(
+    box: WorkspaceGridCellBox,
+    viewportHeight: number,
+    splitBox: (split: number) => WorkspaceGridCellBox,
+  ): number {
+    const column = box.columnId
+      ? this.columns.find((candidate) => candidate.columnId === box.columnId)
+      : undefined;
+    const splits = column
+      ? paneCellsForColumn(column, this.paneById).length
+      : 1;
+    const own = box.y + box.height / 2 - viewportHeight / 2;
+    if (splits < 2 || box.height >= viewportHeight) {
+      return own;
+    }
+    const first = splitBox(0);
+    const last = splitBox(splits - 1);
+    const centered = (first.y + last.y + last.height) / 2 - viewportHeight / 2;
+    return Math.min(
+      Math.max(centered, box.y + box.height - viewportHeight),
+      box.y,
+    );
   }
 
   private gridCellBoxForGeometry({

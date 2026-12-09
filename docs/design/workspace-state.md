@@ -46,6 +46,12 @@ camera and outline progress identically and the outline stays fixed on screen.
 An explicit outline curve keeps its own timeline instead. Disabling the outline
 removes its element; cursor geometry and announcements are unchanged.
 
+The normal camera frames a split grid cell as one unit. Moving focus between
+splits keeps the whole cell centered vertically, so every split stays in view;
+the camera shifts only as far as needed to reveal the focused split when the
+cell is taller than the viewport. A single split taller than the viewport is
+centered on its own, and the compact start anchor still aligns the focused split.
+
 Following overview preserves the displayed world and outline when a navigation
 command retargets an unfinished move. A new motion still presents its starting
 pose once, but retargeting an active overview move does not restart that delay.

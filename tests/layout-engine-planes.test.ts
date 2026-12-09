@@ -832,7 +832,7 @@ describe("2D layout engine plane operations", () => {
     expect(updates).toBe(1);
   });
 
-  it("centers the focused column and logical cell, then reanchors after the row is resized", () => {
+  it("centers the focused column and its whole split cell, then reanchors after the row is resized", () => {
     const { engine, store } = storeFor(
       [
         paneDefinition({
@@ -869,12 +869,12 @@ describe("2D layout engine plane operations", () => {
       focusAnchor: "center",
     });
     store.snapAnimationsToTarget();
-    expectCenteredCursorCell(engine, store, viewport, "lower-bottom");
+    expectCenteredCursorCell(engine, store, viewport, "lower-bottom", "lower-top");
 
     store.resizePaneRow("lower-bottom", 360);
     store.reanchorFocusedPane(viewport);
     store.snapAnimationsToTarget();
-    expectCenteredCursorCell(engine, store, viewport, "lower-bottom");
+    expectCenteredCursorCell(engine, store, viewport, "lower-bottom", "lower-top");
 
     store.setFocusAnchor("start", viewport);
     store.snapAnimationsToTarget();
@@ -1413,17 +1413,21 @@ function expectCenteredCursorCell(
   store: WorkspaceLayoutStore,
   viewport: { height: number; width: number; x: number; y: number },
   paneId: string,
+  cellTopPaneId: string,
 ): void {
   const focusedPane = renderFocusedPane(engine, store, viewport);
+  const cellTop = renderStoreItems(engine, store, viewport).find(
+    (item) => item.paneId === cellTopPaneId,
+  );
   expect(focusedPane.paneId).toBe(paneId);
   expect(focusedPane.x + focusedPane.width / 2).toBeCloseTo(
     viewport.width / 2,
     6,
   );
-  expect(focusedPane.y + focusedPane.height / 2).toBeCloseTo(
-    viewport.height / 2,
-    6,
-  );
+  expect(cellTop).toBeDefined();
+  expect(
+    ((cellTop?.y ?? 0) + focusedPane.y + focusedPane.height) / 2,
+  ).toBeCloseTo(viewport.height / 2, 6);
 }
 
 function bottomEdgeForPane(

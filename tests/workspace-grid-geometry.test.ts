@@ -312,7 +312,7 @@ describe("workspace grid geometry", () => {
     ).toMatchObject({ kind: "empty", structural: false });
   });
 
-  it("retargets split traversal through an empty row with the selected cell centered", () => {
+  it("keeps a split grid cell centered while focus moves between its splits", () => {
     const { engine, scene } = geometryHarness();
     const store = new WorkspaceLayoutStore(
       engine,
@@ -328,7 +328,7 @@ describe("workspace grid geometry", () => {
       cursor: { column: 0, row: 0, split: 1 },
       focusedPaneId: "bottom",
     });
-    expectCursorCellCentered(engine, store);
+    expectGridCellCentered(engine, store);
 
     expect(store.moveFocus("down", desktopViewport)).toBe(true);
     store.snapAnimationsToTarget();
@@ -495,6 +495,33 @@ function pane(
     surfaceKind: "test",
     title: paneId,
   };
+}
+
+function expectGridCellCentered(
+  engine: WorkspaceLikeLayoutEngine,
+  store: WorkspaceLayoutStore,
+  viewport = desktopViewport,
+): void {
+  const snapshot = store.getSnapshot();
+  const displayed = (split: number) =>
+    engine.gridCursorRenderItem({
+      cursor: { ...snapshot.cursor, split },
+      focusedPaneId: snapshot.focusedPaneId,
+      horizontalAnchorOffset: snapshot.horizontalAnchorOffset,
+      maximizedPaneId: snapshot.maximizedPaneId,
+      movementPhase: "idle",
+      presentationMode: "normal",
+      scrollColumn: snapshot.scrollColumn,
+      scrollRow: snapshot.scrollRow,
+      verticalAnchorOffset: snapshot.verticalAnchorOffset,
+      viewport,
+    });
+  const top = displayed(0);
+  const bottom = displayed(1);
+
+  expect(top.y).toBeGreaterThanOrEqual(0);
+  expect(bottom.y + bottom.height).toBeLessThanOrEqual(viewport.height);
+  expect(top.y).toBeCloseTo(viewport.height - (bottom.y + bottom.height), 6);
 }
 
 function expectCursorCellCentered(
