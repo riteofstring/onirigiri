@@ -49,6 +49,9 @@ pattern phase change together, keeping the dots registered to world coordinates.
 Each workspace owns one GPU device and each content host owns a capture surface.
 Native presentation displays the original subtree without requiring a successful
 capture first. This applies at rest and during live motion and overview.
+Live content, and content with no frame yet, moves into its native host in the
+step that requests it, so a pane that replaces another is never painted covered
+for a frame. Other native restores wait for the next animation frame.
 HTML-in-Canvas presentation waits for a completed draw before uncovering content.
 
 ## Presentation policies

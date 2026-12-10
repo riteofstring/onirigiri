@@ -246,8 +246,10 @@ export class PaneCanvasSurface {
       this.source.reveal(this.live);
       this.callbacks.drawn(true, "dom");
     }
-    if (display || this.nativeOnly || this.canRestoreNativeContent())
-      this.source.present();
+    if (!display && !this.nativeOnly && !this.canRestoreNativeContent()) return;
+    if (display && (this.live || !this.hasCurrentFrame()))
+      this.source.presentNow();
+    this.source.present();
   }
 
   private presentationBlocked(): boolean {

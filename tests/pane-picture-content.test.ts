@@ -326,7 +326,10 @@ describe("PanePictureContent", () => {
     async (shape) => {
       const legacy = shape.startsWith("Chrome 152");
       const { canvas, content, ...pane } = paneCanvas({
-        getCurrentTexture: () => ({ width: canvas.width, height: canvas.height }),
+        getCurrentTexture: () => ({
+          width: canvas.width,
+          height: canvas.height,
+        }),
       });
       for (const element of [content, canvas])
         Object.defineProperties(element, {
@@ -372,11 +375,14 @@ describe("PanePictureContent", () => {
       expect(drawn).toHaveBeenLastCalledWith(true, "canvas");
       expect(recordedWidths).toEqual([520]);
       const destination = copy.mock.calls[0]![1];
-      expect((legacy ? destination.destination : destination).texture).toMatchObject({
+      expect(
+        (legacy ? destination.destination : destination).texture,
+      ).toMatchObject({
         width: 520,
         height: 400,
       });
-      if (legacy) expect(destination).toMatchObject({ width: 520, height: 400 });
+      if (legacy)
+        expect(destination).toMatchObject({ width: 520, height: 400 });
       expect(["", "1"]).toContain(
         canvas.style.getPropertyValue("--_onirigiri-capture-scale"),
       );
@@ -647,6 +653,22 @@ describe("PanePictureContent", () => {
     expect(drawn).toBe(true);
     expect(content.querySelector("input")).toBe(input);
     expect(input.value).toBe("Retained draft");
+  });
+
+  it("shows new content natively in the step it is first painted, without waiting a frame", async () => {
+    const { canvas, content, frames, ...pane } = paneCanvas();
+    let drawn = false;
+    pane.surface(Promise.reject(new Error("Capture unavailable")), {
+      drawn: (value) => {
+        drawn = value;
+      },
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(content.parentElement).not.toBe(canvas);
+    expect(content.parentElement!.hidden).toBe(false);
+    expect(drawn).toBe(true);
+    expect(frames.size).toBe(0);
   });
 
   it("shows native-only content before readiness and keeps the same input when ready", async () => {
