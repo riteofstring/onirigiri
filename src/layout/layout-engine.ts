@@ -623,10 +623,11 @@ export class WorkspaceLikeLayoutEngine
       columnGeometry,
       gridRowRangeAt(normalizedCursor.row),
     );
+    const inlinePadding = this.compactInlinePadding(viewport.width);
     const box = this.gridCellBoxForGeometry({
       cursor: normalizedCursor,
       geometry: columnGeometry,
-      inlineOffset: this.compactInlinePadding(viewport.width),
+      inlineOffset: inlinePadding,
       maximizedPaneId,
       rowGeometry,
       viewport,
@@ -635,7 +636,7 @@ export class WorkspaceLikeLayoutEngine
       const target = focusRevealTarget(
         reveal,
         box,
-        viewport,
+        focusBounds(reveal, viewport, inlinePadding, this.scenePadding()),
         columnGeometry,
         rowGeometry,
       );
@@ -658,7 +659,7 @@ export class WorkspaceLikeLayoutEngine
             this.gridCellBoxForGeometry({
               cursor: { ...normalizedCursor, split },
               geometry: columnGeometry,
-              inlineOffset: this.compactInlinePadding(viewport.width),
+              inlineOffset: inlinePadding,
               maximizedPaneId,
               rowGeometry,
               viewport,
@@ -900,10 +901,26 @@ export class WorkspaceLikeLayoutEngine
   }
 }
 
+function focusBounds(
+  { placement }: FocusReveal,
+  viewport: Rect,
+  inlinePadding: number,
+  blockPadding: number,
+) {
+  const left = placement === "nearest" ? inlinePadding : 0;
+  const top = placement === "nearest" ? blockPadding : 0;
+  return {
+    left,
+    top,
+    right: viewport.width - left,
+    bottom: viewport.height - top,
+  };
+}
+
 function focusRevealTarget(
   { current, camera, placement, vertical }: FocusReveal,
   box: WorkspaceGridCellBox,
-  viewport: Rect,
+  bounds: ReturnType<typeof focusBounds>,
   columns: ColumnGeometry,
   rows: GridRowGeometry,
 ): WorkspaceGridCameraTarget | null {
@@ -915,10 +932,11 @@ function focusRevealTarget(
     box.y -
     scrollOffsetForGridRow(current.scrollRow, rows) -
     current.verticalAnchorOffset;
-  const right = viewport.width - box.width;
-  const bottom = viewport.height - box.height;
-  const clippedX = x < 0 || x > right;
-  const clippedY = y < 0 || y > bottom;
+  const { left, top } = bounds;
+  const right = bounds.right - box.width;
+  const bottom = bounds.bottom - box.height;
+  const clippedX = x < left || x > right;
+  const clippedY = y < top || y > bottom;
   const visible = !clippedX && !clippedY;
   if (visible && camera === "if-needed") {
     return current;
@@ -929,8 +947,8 @@ function focusRevealTarget(
   return nearestCameraTarget(current, box, {
     x: visible ? !vertical : clippedX,
     y: visible ? vertical : clippedY,
-    left: nearestEdge(x, right),
-    top: nearestEdge(y, bottom),
+    left: nearestEdge(x, left, right),
+    top: nearestEdge(y, top, bottom),
   });
 }
 
@@ -951,8 +969,8 @@ function nearestCameraTarget(
   };
 }
 
-function nearestEdge(start: number, end: number): number {
-  return Math.abs(start) <= Math.abs(start - end) ? 0 : end;
+function nearestEdge(position: number, start: number, end: number): number {
+  return Math.abs(position - start) <= Math.abs(position - end) ? start : end;
 }
 
 const floatingOriginChunkSize = 1_048_576;

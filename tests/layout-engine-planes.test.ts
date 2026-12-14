@@ -868,11 +868,11 @@ describe("2D layout engine plane operations", () => {
       store.reanchorFocusedPane();
       store.snapAnimationsToTarget();
       expect(focus("1")).toBe(758);
-      expect(focus("2")).toBe(placement === "nearest" ? 900 : 450);
-      expect(focus("2")).toBe(placement === "nearest" ? 900 : 450);
-      expect(focus("0")).toBe(placement === "nearest" ? 284 : 450);
-      expect(focus("4")).toBe(placement === "nearest" ? 900 : 450);
-      expect(focus("0")).toBe(placement === "nearest" ? 0 : 450);
+      expect(focus("2")).toBe(placement === "nearest" ? 890 : 450);
+      expect(focus("2")).toBe(placement === "nearest" ? 890 : 450);
+      expect(focus("0")).toBe(placement === "nearest" ? 274 : 450);
+      expect(focus("4")).toBe(placement === "nearest" ? 890 : 450);
+      expect(focus("0")).toBe(placement === "nearest" ? 10 : 450);
     },
   );
 
@@ -899,15 +899,41 @@ describe("2D layout engine plane operations", () => {
     store.snapAnimationsToTarget();
     expect(renderFocusedPane(engine, store, viewport)).toMatchObject({
       x: before.x,
-      y: 620,
+      y: 610,
     });
     store.setFocusCamera("always", "nearest");
     store.focusPane("upper");
     store.snapAnimationsToTarget();
     expect(renderFocusedPane(engine, store, viewport)).toMatchObject({
       x: before.x,
-      y: 620,
+      y: 610,
     });
+  });
+
+  it("keeps the configured top margin when returning from a distant row", () => {
+    const { scene, cursor } = createWorkspaceScene({
+      padding: 24,
+      panes: ["top", "bottom"].map((paneId, index) =>
+        paneDefinition({
+          columnId: paneId,
+          heightPx: 400,
+          paneId,
+          planeIndex: index * 3,
+          slotIndex: 0,
+        }),
+      ),
+    });
+    const engine = new WorkspaceLikeLayoutEngine(scene);
+    const store = new WorkspaceLayoutStore(engine, scene, cursor);
+    const viewport = { height: 800, width: 1200, x: 0, y: 0 };
+    store.setFocusCamera("if-needed", "nearest");
+    store.ensureFocusedPaneVisible(viewport);
+    store.focusPane("bottom");
+    store.snapAnimationsToTarget();
+    expect(renderFocusedPane(engine, store, viewport).y).toBe(376);
+    store.focusPane("top");
+    store.snapAnimationsToTarget();
+    expect(renderFocusedPane(engine, store, viewport).y).toBe(24);
   });
 
   it("centers the focused column and its whole split cell, then reanchors after the row is resized", () => {

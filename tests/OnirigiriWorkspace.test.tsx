@@ -49,7 +49,8 @@ describe("OnirigiriWorkspace interactions", () => {
     });
     expect(workspace.getSnapshot()).toMatchObject({
       targetScrollColumn: 1,
-      targetHorizontalAnchorOffset: workspace.getScene().padding + 300 - 1200,
+      targetHorizontalAnchorOffset:
+        workspace.getScene().padding * 2 + 300 - 1200,
       targetVerticalAnchorOffset: initial.verticalAnchorOffset,
     });
     await view.unmount();

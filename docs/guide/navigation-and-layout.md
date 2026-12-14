@@ -20,8 +20,8 @@ Two independent props control normal-view navigation.
   Use `"if-needed"` to move only the highlight while the selected pane is fully
   visible. A partly clipped or offscreen pane triggers a camera move.
 - `focusPlacement="anchor"` (default) uses `focusAnchor` when the camera moves.
-  Use `"nearest"` to bring each clipped edge just inside the viewport, leaving
-  an already visible axis in place. With `"always"`, a fully visible pane
+  Use `"nearest"` to bring each clipped edge inside the usual workspace margins,
+  leaving an already visible axis in place. With `"always"`, a fully visible pane
   aligns to the closer edge along the direction of navigation.
 
 For example, this keeps visible panes still and scrolls just enough to reveal
