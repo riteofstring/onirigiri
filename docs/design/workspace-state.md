@@ -53,7 +53,11 @@ when the new selection is already visible. Nearest placement retains the
 logical scroll and pixel offset on each unaffected axis. For a fully visible
 selection with unconditional placement, the store remembers the last navigation
 axis so repeating focus keeps the same edge. Overview follows its own camera,
-and initial measurement still centers the cursor.
+and initial measurement centers the cursor unless the host selects `top-left`.
+That anchor starts the selected column and row at the padded viewport origin.
+A host fitting whole rows can therefore show an even number of rows without
+cutting the first and last in half. A split below the visible area scrolls
+just enough to reveal its bottom edge.
 
 The default normal camera frames a split grid cell as one unit. Moving focus between
 splits keeps the whole cell centered vertically, so every split stays in view;

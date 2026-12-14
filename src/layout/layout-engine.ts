@@ -653,18 +653,27 @@ export class WorkspaceLikeLayoutEngine
           scrollOffsetForGridColumn(scrollColumn, columnGeometry)
         : 0;
     const verticalAnchorOffset =
-      focusAnchor === "start" && this.compactLayout
+      focusAnchor !== "center" && this.compactLayout
         ? box.y - this.renderScene().padding
-        : this.centeredGridCellOffset(box, viewport.height, (split) =>
-            this.gridCellBoxForGeometry({
-              cursor: { ...normalizedCursor, split },
-              geometry: columnGeometry,
-              inlineOffset: inlinePadding,
-              maximizedPaneId,
-              rowGeometry,
-              viewport,
-            }),
-          );
+        : focusAnchor === "top-left"
+          ? Math.max(
+              0,
+              box.y -
+                rowGeometry.gridOffsetForRow(normalizedCursor.row) +
+                box.height +
+                this.scenePadding() -
+                viewport.height,
+            )
+          : this.centeredGridCellOffset(box, viewport.height, (split) =>
+              this.gridCellBoxForGeometry({
+                cursor: { ...normalizedCursor, split },
+                geometry: columnGeometry,
+                inlineOffset: inlinePadding,
+                maximizedPaneId,
+                rowGeometry,
+                viewport,
+              }),
+            );
     return {
       horizontalAnchorOffset,
       scrollColumn,

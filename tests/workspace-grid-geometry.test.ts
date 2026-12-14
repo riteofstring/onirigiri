@@ -11,6 +11,27 @@ import type { PaneRenderItem } from "../src/types";
 const desktopViewport = { height: 900, width: 1200, x: 0, y: 0 };
 
 describe("workspace grid geometry", () => {
+  it("frames complete rows from the top left on a desktop grid", () => {
+    const { scene } = createWorkspaceScene({
+      panes: [pane("a", "first", 0, 0), pane("b", "second", 1, 1)],
+      paneDefaults: { height: 400 },
+    });
+    const engine = new WorkspaceLikeLayoutEngine(scene);
+    const cursor = { column: 1, row: 1, split: 0 };
+    expect(
+      engine.gridCameraTarget(cursor, desktopViewport, "top-left"),
+    ).toMatchObject({
+      scrollColumn: 1,
+      scrollRow: 1,
+      verticalAnchorOffset: 0,
+      horizontalAnchorOffset: 0,
+    });
+    expect(
+      engine.gridCameraTarget(cursor, desktopViewport, "start")
+        .verticalAnchorOffset,
+    ).toBeLessThan(0);
+  });
+
   it("resolves occupied, reserved, split, and virtual empty cells without materializing runway columns", () => {
     const { engine, scene } = geometryHarness();
 

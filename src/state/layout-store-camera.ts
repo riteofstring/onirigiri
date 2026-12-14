@@ -108,6 +108,12 @@ export abstract class WorkspaceLayoutCamera {
     this.retargetCameraForCursor();
   }
 
+  private initialAnchor(): WorkspaceFocusAnchor {
+    return this.getSnapshot().focusAnchor === "top-left"
+      ? "top-left"
+      : "center";
+  }
+
   ensureFocusedPaneVisible(viewport: Rect): void {
     if (this.focusRevealSuppressed) {
       this.lastViewport = viewport;
@@ -116,7 +122,7 @@ export abstract class WorkspaceLayoutCamera {
     if (this.initialCursorCameraPending) {
       this.lastViewport = viewport;
       this.initialCursorCameraPending = false;
-      this.retargetCameraForCursor("center");
+      this.retargetCameraForCursor(this.initialAnchor());
       this.snapScrollToTarget();
       return;
     }
@@ -234,7 +240,7 @@ export abstract class WorkspaceLayoutCamera {
     this.focusRevealSuppressed = false;
     this.paneRearrangement.clearWithoutNotify();
     this.retargetCameraForCursor(
-      this.initialCursorCameraPending ? "center" : undefined,
+      this.initialCursorCameraPending ? this.initialAnchor() : undefined,
     );
     this.cameraMotion.reset();
     this.snapScrollToTarget();

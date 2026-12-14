@@ -8,7 +8,7 @@ export type PaneTone = "cyan" | "green" | "orange" | "pink" | "slate";
 export type WorkspacePresentationMode = "normal" | "overview";
 export type WorkspaceFocusCamera = "always" | "if-needed";
 export type WorkspaceFocusPlacement = "anchor" | "nearest";
-export type WorkspaceFocusAnchor = "start" | "center";
+export type WorkspaceFocusAnchor = "start" | "center" | "top-left";
 export type WorkspaceDirectionControlMode =
   "focus" | "move-pane" | "move-group";
 export type WorkspaceCameraMode = "fixed" | "follow";
