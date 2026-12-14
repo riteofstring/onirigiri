@@ -356,6 +356,8 @@ Only `renderPane` is required.
 | Prop                                               | Default      | Purpose                                                          |
 | -------------------------------------------------- | ------------ | ---------------------------------------------------------------- |
 | `focusAnchor`                                      | `"center"`   | Center the focused pane, or align its left edge with `"start"`   |
+| `focusCamera`                                      | `"always"`   | Use `"if-needed"` to keep fully visible panes stationary         |
+| `focusPlacement`                                   | `"anchor"`   | Use `focusAnchor` or choose `"nearest"` for edge alignment       |
 | `focusPaneOnPointer`                               | `true`       | Focus a pane when it is pressed; `false` leaves focus to you     |
 | `gridAxes`                                         | `"spatial"`  | `"horizontal"` restricts navigation to one row of columns        |
 | `cameraModes`                                      | follow both  | `"fixed"` or `"follow"` camera per presentation mode             |

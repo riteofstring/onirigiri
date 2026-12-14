@@ -832,6 +832,84 @@ describe("2D layout engine plane operations", () => {
     expect(updates).toBe(1);
   });
 
+  it.each(["anchor", "nearest"] as const)(
+    "reveals clipped and distant panes using %s placement",
+    (placement) => {
+      const { engine, store } = storeFor(
+        [0, 1, 2, 3, 4].map((slotIndex) =>
+          paneDefinition({
+            columnId: String(slotIndex),
+            columnWidth: 300,
+            paneId: String(slotIndex),
+            planeIndex: 0,
+            slotIndex,
+          }),
+        ),
+      );
+      const viewport = { height: 800, width: 1200, x: 0, y: 0 };
+      store.setFocusCamera("if-needed", placement);
+      store.ensureFocusedPaneVisible(viewport);
+      const focus = (id: string) => {
+        store.focusPane(id);
+        store.snapAnimationsToTarget();
+        return renderFocusedPane(engine, store, viewport).x;
+      };
+      store.focusPane("4");
+      store.advanceFrame(12);
+      const visible = renderStoreItems(engine, store, viewport).find(
+        (item) => item.paneId === "1",
+      );
+      expect(visible?.x).toBeGreaterThan(0);
+      expect(visible?.x).toBeLessThan(758);
+      expect(focus("1")).toBe(visible?.x);
+      store.reanchorFocusedPane();
+      store.snapAnimationsToTarget();
+      expect(focus("0")).toBe(142);
+      store.reanchorFocusedPane();
+      store.snapAnimationsToTarget();
+      expect(focus("1")).toBe(758);
+      expect(focus("2")).toBe(placement === "nearest" ? 900 : 450);
+      expect(focus("2")).toBe(placement === "nearest" ? 900 : 450);
+      expect(focus("0")).toBe(placement === "nearest" ? 284 : 450);
+      expect(focus("4")).toBe(placement === "nearest" ? 900 : 450);
+      expect(focus("0")).toBe(placement === "nearest" ? 0 : 450);
+    },
+  );
+
+  it("reveals a clipped split vertically without shifting the column", () => {
+    const { engine, store } = storeFor(
+      ["first", "upper", "lower"].map((paneId) =>
+        paneDefinition({
+          columnId: paneId === "first" ? "a" : "b",
+          heightPx: 180,
+          paneId,
+          planeIndex: paneId === "first" ? 0 : 1,
+          slotIndex: 0,
+        }),
+      ),
+    );
+    const viewport = { height: 800, width: 1200, x: 0, y: 0 };
+    store.setFocusCamera("if-needed", "nearest");
+    store.ensureFocusedPaneVisible(viewport);
+    const before = renderFocusedPane(engine, store, viewport);
+    store.focusPane("upper");
+    store.snapAnimationsToTarget();
+    expect(renderFocusedPane(engine, store, viewport).y).toBe(498);
+    store.focusPane("lower");
+    store.snapAnimationsToTarget();
+    expect(renderFocusedPane(engine, store, viewport)).toMatchObject({
+      x: before.x,
+      y: 620,
+    });
+    store.setFocusCamera("always", "nearest");
+    store.focusPane("upper");
+    store.snapAnimationsToTarget();
+    expect(renderFocusedPane(engine, store, viewport)).toMatchObject({
+      x: before.x,
+      y: 620,
+    });
+  });
+
   it("centers the focused column and its whole split cell, then reanchors after the row is resized", () => {
     const { engine, store } = storeFor(
       [
@@ -869,12 +947,24 @@ describe("2D layout engine plane operations", () => {
       focusAnchor: "center",
     });
     store.snapAnimationsToTarget();
-    expectCenteredCursorCell(engine, store, viewport, "lower-bottom", "lower-top");
+    expectCenteredCursorCell(
+      engine,
+      store,
+      viewport,
+      "lower-bottom",
+      "lower-top",
+    );
 
     store.resizePaneRow("lower-bottom", 360);
     store.reanchorFocusedPane(viewport);
     store.snapAnimationsToTarget();
-    expectCenteredCursorCell(engine, store, viewport, "lower-bottom", "lower-top");
+    expectCenteredCursorCell(
+      engine,
+      store,
+      viewport,
+      "lower-bottom",
+      "lower-top",
+    );
 
     store.setFocusAnchor("start", viewport);
     store.snapAnimationsToTarget();

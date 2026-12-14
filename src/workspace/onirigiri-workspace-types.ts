@@ -40,6 +40,8 @@ import type {
   WorkspaceDirectionControlMode,
   WorkspaceFocusedPaneFrame,
   WorkspaceFocusAnchor,
+  WorkspaceFocusCamera,
+  WorkspaceFocusPlacement,
   OnirigiriRestoreLayoutOptions,
   WorkspaceGridAxes,
   WorkspacePane,
@@ -149,6 +151,8 @@ export interface OnirigiriWorkspaceProps extends PaneDefaultsConfiguration {
   desktopControlsContainer?: Element | null;
   directionControlMode?: WorkspaceDirectionControlMode;
   focusAnchor?: WorkspaceFocusAnchor;
+  focusCamera?: WorkspaceFocusCamera;
+  focusPlacement?: WorkspaceFocusPlacement;
   focusHighlight?: boolean | OnirigiriFocusHighlightOptions;
   gridAxes?: WorkspaceGridAxes;
   initialLayout?: OnirigiriLayout | null;

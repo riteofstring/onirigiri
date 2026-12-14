@@ -46,7 +46,16 @@ camera and outline progress identically and the outline stays fixed on screen.
 An explicit outline curve keeps its own timeline instead. Disabling the outline
 removes its element; cursor geometry and announcements are unchanged.
 
-The normal camera frames a split grid cell as one unit. Moving focus between
+Normal focus navigation decides whether to move separately from where to land.
+The layout engine projects the selected split against the displayed camera in
+the target cell's coordinate system. A new command can therefore stop a flight
+when the new selection is already visible. Nearest placement retains the
+logical scroll and pixel offset on each unaffected axis. For a fully visible
+selection with unconditional placement, the store remembers the last navigation
+axis so repeating focus keeps the same edge. Overview follows its own camera,
+and initial measurement still centers the cursor.
+
+The default normal camera frames a split grid cell as one unit. Moving focus between
 splits keeps the whole cell centered vertically, so every split stays in view;
 the camera shifts only as far as needed to reveal the focused split when the
 cell is taller than the viewport. A single split taller than the viewport is

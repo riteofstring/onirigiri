@@ -53,9 +53,18 @@ import type {
   WorkspaceGridCursorRenderItem,
   WorkspaceGridOrigin,
   WorkspaceFocusAnchor,
+  WorkspaceFocusCamera,
+  WorkspaceFocusPlacement,
   WorkspacePane,
   WorkspaceScene,
 } from "../types.js";
+
+interface FocusReveal {
+  current: WorkspaceGridCameraTarget;
+  camera: WorkspaceFocusCamera;
+  placement: WorkspaceFocusPlacement;
+  vertical: boolean;
+}
 
 interface PaneSplitInsertion {
   sourceCell: WorkspaceCell;
@@ -595,6 +604,7 @@ export class WorkspaceLikeLayoutEngine
     viewport: Rect,
     focusAnchor: WorkspaceFocusAnchor,
     maximizedPaneId: PaneId | null = null,
+    reveal?: FocusReveal,
   ): WorkspaceGridCameraTarget {
     const normalizedCursor = normalizeWorkspaceGridCursor(
       { columns: this.columns },
@@ -621,6 +631,18 @@ export class WorkspaceLikeLayoutEngine
       rowGeometry,
       viewport,
     });
+    if (reveal) {
+      const target = focusRevealTarget(
+        reveal,
+        box,
+        viewport,
+        columnGeometry,
+        rowGeometry,
+      );
+      if (target) {
+        return target;
+      }
+    }
     const scrollColumn = normalizedCursor.column;
     const horizontalAnchorOffset =
       focusAnchor === "center"
@@ -876,6 +898,61 @@ export class WorkspaceLikeLayoutEngine
     ).columnId;
     return this.openPane({ columnId });
   }
+}
+
+function focusRevealTarget(
+  { current, camera, placement, vertical }: FocusReveal,
+  box: WorkspaceGridCellBox,
+  viewport: Rect,
+  columns: ColumnGeometry,
+  rows: GridRowGeometry,
+): WorkspaceGridCameraTarget | null {
+  const x =
+    box.x -
+    scrollOffsetForGridColumn(current.scrollColumn, columns) -
+    current.horizontalAnchorOffset;
+  const y =
+    box.y -
+    scrollOffsetForGridRow(current.scrollRow, rows) -
+    current.verticalAnchorOffset;
+  const right = viewport.width - box.width;
+  const bottom = viewport.height - box.height;
+  const clippedX = x < 0 || x > right;
+  const clippedY = y < 0 || y > bottom;
+  const visible = !clippedX && !clippedY;
+  if (visible && camera === "if-needed") {
+    return current;
+  }
+  if (placement === "anchor") {
+    return null;
+  }
+  return nearestCameraTarget(current, box, {
+    x: visible ? !vertical : clippedX,
+    y: visible ? vertical : clippedY,
+    left: nearestEdge(x, right),
+    top: nearestEdge(y, bottom),
+  });
+}
+
+function nearestCameraTarget(
+  current: WorkspaceGridCameraTarget,
+  box: WorkspaceGridCellBox,
+  move: { x: boolean; y: boolean; left: number; top: number },
+): WorkspaceGridCameraTarget {
+  return {
+    scrollColumn: move.x ? box.cursor.column : current.scrollColumn,
+    horizontalAnchorOffset: move.x
+      ? box.x - move.left
+      : current.horizontalAnchorOffset,
+    scrollRow: move.y ? box.cursor.row : current.scrollRow,
+    verticalAnchorOffset: move.y
+      ? box.y - move.top
+      : current.verticalAnchorOffset,
+  };
+}
+
+function nearestEdge(start: number, end: number): number {
+  return Math.abs(start) <= Math.abs(start - end) ? 0 : end;
 }
 
 const floatingOriginChunkSize = 1_048_576;

@@ -117,6 +117,8 @@ export const OnirigiriWorkspace = forwardRef<
     desktopControlsContainer,
     directionControlMode,
     focusAnchor,
+    focusCamera,
+    focusPlacement,
     focusHighlight,
     gridAxes,
     initialLayout,
@@ -265,6 +267,9 @@ export const OnirigiriWorkspace = forwardRef<
   useEffect(() => {
     runtime.store.setCameraModes(cameraModes);
   }, [cameraModes, runtime]);
+  useLayoutEffect(() => {
+    runtime.store.setFocusCamera(focusCamera, focusPlacement);
+  }, [focusCamera, focusPlacement, runtime]);
   const motion = workspaceFrameMotionOptions(cameraMotion, focusHighlight);
   const motionRef = useRef(motion);
   motionRef.current = motion;

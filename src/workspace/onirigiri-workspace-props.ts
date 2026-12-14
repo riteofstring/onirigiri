@@ -12,6 +12,8 @@ type DefaultedOnirigiriWorkspaceProp =
   | "compactPanePeek"
   | "directionControlMode"
   | "focusAnchor"
+  | "focusCamera"
+  | "focusPlacement"
   | "focusPaneOnPointer"
   | "gridAxes"
   | "initialLayout"
@@ -42,6 +44,8 @@ const defaults: Required<
   compactPanePeek: 0,
   directionControlMode: "focus",
   focusAnchor: "center",
+  focusCamera: "always",
+  focusPlacement: "anchor",
   focusPaneOnPointer: true,
   gridAxes: defaultWorkspaceGridAxes,
   initialLayout: null,

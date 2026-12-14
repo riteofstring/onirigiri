@@ -14,6 +14,27 @@ pane remains under the pointer during active resizing. Controlled hosts can choo
 alignment with `"start"`, and imperative hosts can call
 `workspaceRef.current?.setFocusAnchor("center" | "start")`.
 
+Two independent props control normal-view navigation.
+
+- `focusCamera="always"` (default) places the camera on each focus command.
+  Use `"if-needed"` to move only the highlight while the selected pane is fully
+  visible. A partly clipped or offscreen pane triggers a camera move.
+- `focusPlacement="anchor"` (default) uses `focusAnchor` when the camera moves.
+  Use `"nearest"` to bring each clipped edge just inside the viewport, leaving
+  an already visible axis in place. With `"always"`, a fully visible pane
+  aligns to the closer edge along the direction of navigation.
+
+For example, this keeps visible panes still and scrolls just enough to reveal
+the next pane. Initial centering and overview navigation stay unchanged.
+
+```tsx
+<OnirigiriWorkspace
+  {...workspaceProps}
+  focusCamera="if-needed"
+  focusPlacement="nearest"
+/>
+```
+
 Use `overviewCardMinWidthPx` and `overviewCardMaxWidthPx` to constrain pane
 widths in overview. Passing the same value to both sets the overview card width
 in CSS pixels. Changes apply to an already-mounted workspace and reset its

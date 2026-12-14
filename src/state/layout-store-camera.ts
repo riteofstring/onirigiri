@@ -6,6 +6,8 @@ import type {
   Rect,
   WorkspaceCameraModes,
   WorkspaceFocusAnchor,
+  WorkspaceFocusCamera,
+  WorkspaceFocusPlacement,
   WorkspaceGridCursor,
   WorkspaceScene,
 } from "../types.js";
@@ -46,6 +48,10 @@ export abstract class WorkspaceLayoutCamera {
   protected cameraModesByPresentation: WorkspaceCameraModes = {
     ...defaultWorkspaceCameraModes,
   };
+
+  private focusCamera: WorkspaceFocusCamera = "always";
+  private focusPlacement: WorkspaceFocusPlacement = "anchor";
+  private verticalFocus = false;
 
   protected readonly cameraMotion = new WorkspaceCameraMotion();
 
@@ -123,6 +129,14 @@ export abstract class WorkspaceLayoutCamera {
     this.ensureFocusedRowVisible(viewport);
   }
 
+  setFocusCamera(
+    camera: WorkspaceFocusCamera,
+    placement: WorkspaceFocusPlacement,
+  ): void {
+    this.focusCamera = camera;
+    this.focusPlacement = placement;
+  }
+
   setFocusAnchor(
     focusAnchor: WorkspaceFocusAnchor,
     viewport: Rect = this.lastViewport,
@@ -132,6 +146,10 @@ export abstract class WorkspaceLayoutCamera {
       return;
     }
     this.state.current.setState({ focusAnchor: focusAnchor });
+    if (this.focusPlacement === "nearest") {
+      this.notify(false);
+      return;
+    }
     this.reanchorFocusedPane(viewport);
   }
 
@@ -142,7 +160,7 @@ export abstract class WorkspaceLayoutCamera {
       return;
     }
     this.focusRevealSuppressed = false;
-    this.retargetCameraForCursor();
+    this.retargetCameraForCursor(this.getSnapshot().focusAnchor);
     this.notify(false);
   }
 
@@ -157,7 +175,7 @@ export abstract class WorkspaceLayoutCamera {
     ) {
       return;
     }
-    const target = this.cursorCameraTarget();
+    const target = this.cursorCameraTarget(this.getSnapshot().focusAnchor);
     if (
       state.verticalAnchorOffset === target.verticalAnchorOffset &&
       state.targetVerticalAnchorOffset === target.verticalAnchorOffset
@@ -349,7 +367,7 @@ export abstract class WorkspaceLayoutCamera {
     if (this.focusCameraIsSuppressed()) {
       return;
     }
-    const target = this.cursorCameraTarget();
+    const target = this.cursorCameraTarget(this.getSnapshot().focusAnchor);
     this.state.current.setState({
       targetScrollColumn: target.scrollColumn,
       targetHorizontalAnchorOffset: target.horizontalAnchorOffset,
@@ -387,6 +405,10 @@ export abstract class WorkspaceLayoutCamera {
     cursor: WorkspaceGridCursor,
     scene: WorkspaceScene = this.toScene(),
   ): void {
+    const previous = this.getSnapshot().cursor;
+    if (!workspaceGridCursorsEqual(previous, cursor)) {
+      this.verticalFocus = previous.column === cursor.column;
+    }
     this.state.current.setState({
       cursor: normalizeWorkspaceGridCursor(scene, cursor),
     });
@@ -474,7 +496,7 @@ export abstract class WorkspaceLayoutCamera {
   protected exitOverviewToFocusedPane(): void {
     this.overviewCamera.exit();
     this.focusRevealSuppressed = false;
-    const target = this.cursorCameraTarget();
+    const target = this.cursorCameraTarget(this.getSnapshot().focusAnchor);
     this.state.current.setState({
       scrollColumn: target.scrollColumn,
       targetScrollColumn: target.scrollColumn,
@@ -488,15 +510,13 @@ export abstract class WorkspaceLayoutCamera {
     this.notify(false);
   }
 
-  protected retargetCameraForCursor(
-    focusAnchor: WorkspaceFocusAnchor = this.getSnapshot().focusAnchor,
-  ): void {
+  protected retargetCameraForCursor(focusAnchor?: WorkspaceFocusAnchor): void {
     if (this.overviewCamera.mode === "overview") {
       this.retargetOverviewFollowCamera();
       return;
     }
-    const target = this.cursorCameraTarget(focusAnchor);
     const state = this.getSnapshot();
+    const target = this.cursorCameraTarget(focusAnchor);
     this.state.current.setState({
       targetScrollColumn: target.scrollColumn,
       targetScrollRow: target.scrollRow,
@@ -523,14 +543,24 @@ export abstract class WorkspaceLayoutCamera {
     this.state.current.setState(this.createSnapshot());
   }
 
-  protected cursorCameraTarget(
-    focusAnchor: WorkspaceFocusAnchor = this.getSnapshot().focusAnchor,
-  ) {
+  protected cursorCameraTarget(anchor?: WorkspaceFocusAnchor) {
+    const state = this.getSnapshot();
+    const useReveal =
+      anchor === undefined &&
+      (this.focusCamera === "if-needed" || this.focusPlacement === "nearest");
     return this.engine.gridCameraTarget(
-      this.getSnapshot().cursor,
+      state.cursor,
       this.lastViewport,
-      focusAnchor,
-      this.getSnapshot().maximizedPaneId,
+      anchor ?? state.focusAnchor,
+      state.maximizedPaneId,
+      useReveal
+        ? {
+            current: state,
+            camera: this.focusCamera,
+            placement: this.focusPlacement,
+            vertical: this.verticalFocus,
+          }
+        : undefined,
     );
   }
 

@@ -7,6 +7,7 @@ import { paneCellSizingForPane } from "../src/layout/pane-cell-sizing";
 import type { OnirigiriWorkspaceHandle } from "../src/workspace/onirigiri-workspace-types";
 
 import {
+  mountWorkspace,
   paneLocation,
   requiredElement,
   requiredWorkspaceHandle,
@@ -23,6 +24,35 @@ describe("OnirigiriWorkspace interactions", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  it("changes normal focus placement on a mounted workspace", async () => {
+    const props = {
+      initialPanes: fixedWidthPanes(4, 300),
+      renderPane: () => null,
+    };
+    const view = await mountWorkspace({ ...props, focusCamera: "if-needed" });
+    const workspace = view.workspace();
+    const initial = workspace.getSnapshot();
+    await act(async () => {
+      workspace.focusPane("pane-2");
+    });
+    expect(workspace.getSnapshot()).toMatchObject({
+      focusedPaneId: "pane-2",
+      targetScrollColumn: initial.scrollColumn,
+      targetHorizontalAnchorOffset: initial.horizontalAnchorOffset,
+    });
+
+    await view.render({ ...props, focusPlacement: "nearest" });
+    await act(async () => {
+      workspace.focusPane("pane-2");
+    });
+    expect(workspace.getSnapshot()).toMatchObject({
+      targetScrollColumn: 1,
+      targetHorizontalAnchorOffset: workspace.getScene().padding + 300 - 1200,
+      targetVerticalAnchorOffset: initial.verticalAnchorOffset,
+    });
+    await view.unmount();
   });
 
   it("uses pane content without moving the camera and reveals only from the title bar", async () => {
