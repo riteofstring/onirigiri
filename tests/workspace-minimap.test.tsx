@@ -83,6 +83,25 @@ describe("workspace minimap presentation", () => {
       ),
     ).toBe(1200);
 
+    const moving = [
+      paneItem("a", { focused: true, x: 0, y: 0 }),
+      paneItem("b", { x: 600, y: 0 }),
+    ];
+    const camera = worldFrame({ scale: 1, x: -300, y: 0 });
+    presentation.apply(moving, camera, viewport);
+    expect(
+      host
+        .querySelector("[data-onirigiri-minimap-viewport]")
+        ?.getAttribute("x"),
+    ).toBe("300.0");
+    moving[1]!.x = 700;
+    presentation.apply(moving, camera, viewport);
+    expect(
+      host
+        .querySelector('[data-onirigiri-minimap-pane-id="b"]')
+        ?.getAttribute("x"),
+    ).toBe("700.0");
+
     presentation.apply(
       [paneItem("b", { focused: true, x: 600, y: 0 })],
       worldFrame({ scale: 1, x: -600, y: 0 }),

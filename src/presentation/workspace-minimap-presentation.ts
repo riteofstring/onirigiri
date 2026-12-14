@@ -14,10 +14,44 @@ interface WorkspaceMinimapPaneBox extends Rect {
   paneId: PaneId;
 }
 
-interface WorkspaceMinimapView {
-  bounds: Rect;
-  panes: readonly WorkspaceMinimapPaneBox[];
-  visible: Rect;
+function samePanes(
+  items: readonly PaneRenderItem[],
+  panes: readonly WorkspaceMinimapPaneBox[],
+) {
+  return (
+    items.length === panes.length &&
+    items.every((item, index) => {
+      const pane = panes[index]!;
+      const scale = paneScale(item);
+      return (
+        item.paneId === pane.paneId &&
+        item.focused === pane.focused &&
+        item.x === pane.x &&
+        item.y === pane.y &&
+        item.width * scale === pane.width &&
+        item.height * scale === pane.height
+      );
+    })
+  );
+}
+
+function paneScale(item: PaneRenderItem) {
+  return Number.isFinite(item.scale) && item.scale > 0 ? item.scale : 1;
+}
+
+function minimapContent(items: readonly PaneRenderItem[]) {
+  const panes = items.map((item) => {
+    const itemScale = paneScale(item);
+    return {
+      focused: item.focused,
+      height: item.height * itemScale,
+      paneId: item.paneId,
+      width: item.width * itemScale,
+      x: item.x,
+      y: item.y,
+    };
+  });
+  return { panes, bounds: panes.reduce<Rect | null>(unionRects, null) };
 }
 
 interface MinimapPaneElement {
@@ -30,6 +64,7 @@ interface MinimapBinding {
   host: SVGSVGElement;
   panes: SVGGElement;
   paneElements: Map<PaneId, MinimapPaneElement>;
+  content?: ReturnType<typeof minimapContent>;
   lastViewBox: string;
   lastVisible: string;
   visible: SVGRectElement;
@@ -45,7 +80,8 @@ export function workspaceMinimapView(
   items: readonly PaneRenderItem[],
   world: WorkspaceWorldFrame,
   viewport: Rect,
-): WorkspaceMinimapView {
+  retained?: ReturnType<typeof minimapContent>,
+) {
   const scale =
     Number.isFinite(world.scale) && world.scale > 0 ? world.scale : 1;
   const visible: Rect = {
@@ -54,31 +90,21 @@ export function workspaceMinimapView(
     x: (viewport.x - world.x) / scale,
     y: (viewport.y - world.y) / scale,
   };
-  const panes = items.map((item) => {
-    const itemScale =
-      Number.isFinite(item.scale) && item.scale > 0 ? item.scale : 1;
-    return {
-      focused: item.focused,
-      height: item.height * itemScale,
-      paneId: item.paneId,
-      width: item.width * itemScale,
-      x: item.x,
-      y: item.y,
-    };
-  });
-  const content = panes.reduce<Rect>(
-    (bounds, pane) => unionRects(bounds, pane),
-    visible,
-  );
-  const padding = Math.max(content.width, content.height) * minimapPaddingRatio;
+  const content =
+    retained && samePanes(items, retained.panes)
+      ? retained
+      : minimapContent(items);
+  const bounds = unionRects(content.bounds, visible);
+  const padding = Math.max(bounds.width, bounds.height) * minimapPaddingRatio;
   return {
     bounds: {
-      height: content.height + padding * 2,
-      width: content.width + padding * 2,
-      x: content.x - padding,
-      y: content.y - padding,
+      height: bounds.height + padding * 2,
+      width: bounds.width + padding * 2,
+      x: bounds.x - padding,
+      y: bounds.y - padding,
     },
-    panes,
+    panes: content.panes,
+    content,
     visible,
   };
 }
@@ -137,7 +163,12 @@ function createMinimapBinding(host: SVGSVGElement): MinimapBinding {
 }
 
 function writeMinimap(binding: MinimapBinding, input: MinimapInput): void {
-  const view = workspaceMinimapView(input.items, input.world, input.viewport);
+  const view = workspaceMinimapView(
+    input.items,
+    input.world,
+    input.viewport,
+    binding.content,
+  );
   const viewBox = rectList(view.bounds);
   if (binding.lastViewBox !== viewBox) {
     binding.lastViewBox = viewBox;
@@ -148,6 +179,8 @@ function writeMinimap(binding: MinimapBinding, input: MinimapInput): void {
     binding.lastVisible = visible;
     writeRect(binding.visible, view.visible);
   }
+  if (binding.content === view.content) return;
+  binding.content = view.content;
   const retained = new Set<PaneId>();
   for (const pane of view.panes) {
     retained.add(pane.paneId);
