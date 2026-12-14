@@ -39,7 +39,7 @@ for (const mode of ["development", "preview"]) {
           plugins: [disableDevEditor(), surfaceLabServer(fixtureRoot)],
           logLevel: "silent",
         };
-        const listener = { host: "127.0.0.1", port: 0, strictPort: true };
+        const listener = { host: "127.0.0.1", port: 0, strictPort: false };
         const server =
           mode === "preview"
             ? await preview({ ...configuration, preview: listener })
