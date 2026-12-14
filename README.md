@@ -5,7 +5,14 @@
 Onirigiri is a React window system for spatially arranged panes. You supply pane
 content; Onirigiri supplies tiled columns and rows, keyboard navigation and
 rearrangement, a zoomable overview, resizing, maximization, a compact mobile
-pager and serializable layouts.
+pager and serializable layouts. Like the [niri](https://github.com/YaLTeR/niri) window
+manager, it lays panes out on a canvas that scrolls instead of squeezing them into one screen.
+
+<p align="center">
+  <a href="https://onirigiri.dev"><img src="https://raw.githubusercontent.com/riteofstring/onirigiri/main/docs/images/overview.gif" alt="Three panes playing video, music and an Earth timelapse zoom out to the overview of a workspace with dozens of panes" width="880"></a>
+</p>
+
+<p align="center"><strong><a href="https://onirigiri.dev">Try the live demo →</a></strong></p>
 
 Onirigiri is in **beta**. The API is settling; see [Known issues](#known-issues).
 
@@ -454,6 +461,14 @@ Run `pnpm dev:1d` or `pnpm dev:2d`; see [Development](docs/guide/development.md)
   pane content that contains form controls schedules a password-manager scan
   about 100 ms later, which can drop a frame if motion has started.
 - Captured text can differ from native text at glyph edges on Linux.
+
+## Credits
+
+The GIF at the top shows the _Sintel_ trailer (Blender Foundation,
+[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)), _Elephants Dream_
+(Orange Open Movie Project, [CC BY 2.5](https://creativecommons.org/licenses/by/2.5/))
+and an Earth timelapse (ESA/Alexander Gerst,
+[CC BY-SA 3.0 IGO](https://creativecommons.org/licenses/by-sa/3.0/igo/)).
 
 ## License
 
