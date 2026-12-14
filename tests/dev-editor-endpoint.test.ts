@@ -41,6 +41,7 @@ test.each(configurations)(
           server: {
             host: "127.0.0.1",
             port: 0,
+            strictPort: false,
             open: false,
             watch: null,
             fs: { allow: [root] },
