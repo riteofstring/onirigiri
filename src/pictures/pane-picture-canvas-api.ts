@@ -1,5 +1,4 @@
 export interface ElementImage {
-  /** Present on Chrome 152 and 156; Chrome 157 reports the size through the canvas. */
   readonly width?: number;
   close(): void;
 }
@@ -7,7 +6,6 @@ export interface ElementImage {
 export interface ElementCanvas extends HTMLCanvasElement {
   requestPaint(): void;
   captureElementImage(element: Element): ElementImage;
-  /** Chrome 157 and later. */
   getElementImageDefaultSize?(image: ElementImage): {
     width: number;
     height: number;
@@ -20,14 +18,7 @@ export interface ElementPaintEvent extends Event {
   readonly changedElements: readonly Element[];
 }
 
-// HTML-in-Canvas is experimental and its shape differs by Chrome version. The desktop app embeds
-// Chrome 152 (Electron 44) while browsers are on 157 or later, so both shapes are supported:
-//   seen on 152 and 156: <canvas layoutsubtree>, ElementImage.width,
-//                        queue.copyElementImageToTexture
-//   seen on 157:         <canvas content="drawable"> with drawable children,
-//                        canvas.getElementImageDefaultSize, queue.drawElementImageToTexture
-// Each helper picks by what the browser offers, not by version.
-export interface ElementQueue extends GPUQueue {
+interface ElementQueue extends GPUQueue {
   copyElementImageToTexture?(
     source: { source: ElementImage },
     destination: {
@@ -42,7 +33,6 @@ export interface ElementQueue extends GPUQueue {
   ): void;
 }
 
-/** Makes a canvas lay out and draw its children: one attribute for each Chrome shape. */
 export const ELEMENT_CANVAS_ATTRIBUTES = {
   layoutsubtree: "",
   content: "drawable",
@@ -53,7 +43,6 @@ export function markElementCanvas(canvas: Element): void {
     canvas.setAttribute(name, value);
 }
 
-/** The captured image's width in canvas buffer pixels. */
 export function elementImageWidth(
   canvas: ElementCanvas,
   image: ElementImage,

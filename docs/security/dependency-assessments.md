@@ -4,8 +4,8 @@ Each assessment applies only to its exact package version, advisory and lockfile
 scope in `.code-polishy.json`. Owners, review dates and expiry dates are recorded
 per decision. Scanner findings remain visible. No fresh-release admission is used.
 
-The source-map-js decision below was re-reviewed by Claude on 2026-11-03 and
-expires on 2026-12-03. The picomatch decision was made by Claude on 2026-11-17 and
+The source-map-js decision below was re-reviewed by Codex on 2026-12-14 and
+expires on 2027-01-13. The picomatch decision was made by Claude on 2026-11-17 and
 expires on 2026-12-17.
 
 ## Dependency and input boundaries

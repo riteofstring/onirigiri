@@ -814,9 +814,9 @@
         "reason": "The resolved callers are PostCSS and css-tree. PostCSS uses SourceMapConsumer and SourceMapGenerator; css-tree imports only SourceMapGenerator. Neither calls SourceNode.fromStringWithSourceMap, whose generated-line loop is the reported denial-of-service sink.",
         "impact": "No enabled caller reaches the unbounded SourceNode loop; build maps also originate in checked-in sources and locked tools, not uploaded or remotely supplied maps.",
         "evidence": "https://github.com/riteofstring/onirigiri/blob/main/docs/security/dependency-assessments.md",
-        "owner": "Claude",
-        "reviewed": "2026-11-03",
-        "expires": "2026-12-03"
+        "owner": "Codex",
+        "reviewed": "2026-12-14",
+        "expires": "2027-01-13"
       },
       {
         "id": "ghsa-fc5q-39xc-vjpf-unreachable",

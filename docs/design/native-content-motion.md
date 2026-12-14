@@ -971,3 +971,10 @@ The canvas API module defines the browser extension interfaces; the surface
 retains its WebGPU device requirements. Reserved-cell projection has its own renderer, while pane and
 world-frame rendering remain together. Workspace imperative commands live in
 a React hook so composition retains the same callback and ref lifetimes.
+
+## Canvas capture API shapes
+
+The capture helpers select operations by availability. Chrome 152 and 156 exposed
+`layoutsubtree`, `ElementImage.width` and `copyElementImageToTexture`. Chrome 157
+exposed `content="drawable"`, `getElementImageDefaultSize` and
+`drawElementImageToTexture`. The canvas carries the attributes for both shapes.
