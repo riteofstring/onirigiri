@@ -1,115 +1,5 @@
 import type { CSSProperties } from "react";
 
-export const onirigiriThemeTokenNames = [
-  "--onirigiri-action-hover",
-  "--onirigiri-background",
-  "--onirigiri-compact-control-size",
-  "--onirigiri-compact-pane-radius",
-  "--onirigiri-compact-toolbar-gap",
-  "--onirigiri-compact-toolbar-min-height",
-  "--onirigiri-compact-toolbar-padding-block",
-  "--onirigiri-compact-toolbar-padding-inline",
-  "--onirigiri-control",
-  "--onirigiri-control-active-scale",
-  "--onirigiri-control-disabled",
-  "--onirigiri-control-hover",
-  "--onirigiri-control-icon-size",
-  "--onirigiri-control-radius",
-  "--onirigiri-control-shadow",
-  "--onirigiri-control-size",
-  "--onirigiri-danger-surface",
-  "--onirigiri-danger-text",
-  "--onirigiri-divider",
-  "--onirigiri-duration-fast",
-  "--onirigiri-duration-normal",
-  "--onirigiri-easing-standard",
-  "--onirigiri-edge",
-  "--onirigiri-focus",
-  "--onirigiri-focus-border-width",
-  "--onirigiri-focus-glow",
-  "--onirigiri-focus-outline-offset",
-  "--onirigiri-focus-outline-width",
-  "--onirigiri-focus-ring-size",
-  "--onirigiri-font",
-  "--onirigiri-font-mono",
-  "--onirigiri-grid",
-  "--onirigiri-grid-cell-size",
-  "--onirigiri-grid-dot-fade-size",
-  "--onirigiri-grid-dot-size",
-  "--onirigiri-grid-offset",
-  "--onirigiri-icon-stroke-width",
-  "--onirigiri-minimap-background",
-  "--onirigiri-minimap-border",
-  "--onirigiri-minimap-inset",
-  "--onirigiri-minimap-pane",
-  "--onirigiri-minimap-pane-focused",
-  "--onirigiri-minimap-radius",
-  "--onirigiri-minimap-resize-size",
-  "--onirigiri-minimap-shadow",
-  "--onirigiri-minimap-viewport",
-  "--onirigiri-minimum-target-size",
-  "--onirigiri-muted",
-  "--onirigiri-pane",
-  "--onirigiri-pane-action-disabled-opacity",
-  "--onirigiri-pane-action-radius",
-  "--onirigiri-pane-action-size",
-  "--onirigiri-pane-actions-gap",
-  "--onirigiri-pane-actions-muted-opacity",
-  "--onirigiri-pane-focus-shadow",
-  "--onirigiri-pane-hover-shadow",
-  "--onirigiri-pane-keyboard-focus-shadow",
-  "--onirigiri-pane-min-height",
-  "--onirigiri-pane-radius",
-  "--onirigiri-pane-raised",
-  "--onirigiri-pane-shadow",
-  "--onirigiri-radius",
-  "--onirigiri-radius-pill",
-  "--onirigiri-reduced-motion-duration",
-  "--onirigiri-resize-focus-outline-offset",
-  "--onirigiri-resize-hit-size",
-  "--onirigiri-resize-indicator-opacity",
-  "--onirigiri-resize-indicator-size",
-  "--onirigiri-subtitle-font-size",
-  "--onirigiri-text",
-  "--onirigiri-title-font-size",
-  "--onirigiri-title-font-weight",
-  "--onirigiri-title-line-height",
-  "--onirigiri-titlebar",
-  "--onirigiri-titlebar-compact-min-height",
-  "--onirigiri-titlebar-gap",
-  "--onirigiri-titlebar-min-height",
-  "--onirigiri-titlebar-narrow-padding-inline",
-  "--onirigiri-titlebar-padding",
-  "--onirigiri-tone",
-  "--onirigiri-tone-cyan",
-  "--onirigiri-tone-green",
-  "--onirigiri-tone-orange",
-  "--onirigiri-tone-pink",
-  "--onirigiri-tone-ring",
-  "--onirigiri-tone-ring-size",
-  "--onirigiri-tone-size",
-  "--onirigiri-tone-slate",
-  "--onirigiri-toolbar",
-  "--onirigiri-toolbar-gap",
-  "--onirigiri-toolbar-margin",
-  "--onirigiri-toolbar-padding",
-  "--onirigiri-toolbar-radius",
-  "--onirigiri-toolbar-shadow",
-  "--onirigiri-touch-control-size",
-  "--onirigiri-touch-pane-action-size",
-  "--onirigiri-workspace-min-height",
-  "--onirigiri-z-focus-ring",
-  "--onirigiri-z-minimap",
-  "--onirigiri-z-resize",
-  "--onirigiri-z-titlebar",
-  "--onirigiri-z-toolbar",
-] as const;
-
-export type OnirigiriThemeTokenName = (typeof onirigiriThemeTokenNames)[number];
-export type OnirigiriThemeTokens = Partial<
-  Record<OnirigiriThemeTokenName, string | number>
->;
-
 export const onirigiriThemeTokenGroups = {
   color: [
     "--onirigiri-action-hover",
@@ -227,9 +117,18 @@ export const onirigiriThemeTokenGroups = {
     "--onirigiri-title-font-weight",
     "--onirigiri-title-line-height",
   ],
-} as const satisfies Record<string, readonly OnirigiriThemeTokenName[]>;
+} as const;
 
 export type OnirigiriThemeTokenGroup = keyof typeof onirigiriThemeTokenGroups;
+export type OnirigiriThemeTokenName =
+  (typeof onirigiriThemeTokenGroups)[OnirigiriThemeTokenGroup][number];
+export type OnirigiriThemeTokens = Partial<
+  Record<OnirigiriThemeTokenName, string | number>
+>;
+
+export const onirigiriThemeTokenNames = Object.values(onirigiriThemeTokenGroups)
+  .flat()
+  .toSorted() as readonly OnirigiriThemeTokenName[];
 
 export function defineOnirigiriTheme<Theme extends OnirigiriThemeTokens>(
   theme: Theme,
