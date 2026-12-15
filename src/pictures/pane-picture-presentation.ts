@@ -167,6 +167,8 @@ export abstract class PanePicturePresentation {
   protected readonly presentations = new Map<PaneId, PanePresentationState>();
 
   protected visibleIds = new Set<PaneId>();
+  private lastContinuousPhase: PanePresentationPhase | null = null;
+  private lastContinuousFocused: PaneId | null = null;
 
   protected frame: WorkspacePresentationBoundaryFrame | null = null;
 
@@ -348,6 +350,7 @@ export abstract class PanePicturePresentation {
     }
     if (this.overviewPane && !configuration.panes.has(this.overviewPane.paneId))
       this.setOverviewPane(null);
+    this.lastContinuousPhase = null;
     this.pictures.configure(configuration, this.focused());
     this.refreshSurfaces();
     for (const id of this.hosts.keys()) this.emit(id);
@@ -760,17 +763,19 @@ export abstract class PanePicturePresentation {
   }
 
   protected updateContinuousActivation(): void {
-    const frame = this.frame;
-    const items = frame
-      ? frame.items.filter(
-          (item) =>
-            this.configuration.panes.has(item.paneId) &&
-            item.opacity > 0 &&
-            paneWorldBoxIntersectsRect(item, frame.world.grid),
-        )
-      : this.configuration.items.filter((item) => item.visible);
-    const visible = new Set(items.map((item) => item.paneId));
+    const items = this.continuousVisibleItems();
+    const { visible, changed } = collectVisiblePaneIds(items, this.visibleIds);
+    const phase = this.presentationPhase();
+    const focused = this.focused();
+    if (
+      !changed &&
+      this.lastContinuousPhase === phase &&
+      this.lastContinuousFocused === focused
+    )
+      return;
     const previous = this.visibleIds;
+    this.lastContinuousPhase = phase;
+    this.lastContinuousFocused = focused;
     this.visibleIds = visible;
     this.activation.updateImmediate(
       items.filter((item) => {
@@ -778,13 +783,33 @@ export abstract class PanePicturePresentation {
         return kind === "dom" || kind === "canvas";
       }),
     );
-    for (const id of new Set([...previous, ...visible]))
-      if (previous.has(id) !== visible.has(id)) {
-        const host = this.hosts.get(id);
-        if (!visible.has(id) && host && this.decision(id).kind === "texture")
-          host.surface.clear();
-        this.emit(id);
-      }
+    if (changed) this.emitContinuousVisibilityChanges(previous, visible);
+  }
+
+  private continuousVisibleItems(): readonly PaneRenderItem[] {
+    const frame = this.frame;
+    if (!frame) return this.configuration.items.filter((item) => item.visible);
+    return frame.items.filter(
+      (item) =>
+        this.configuration.panes.has(item.paneId) &&
+        item.opacity > 0 &&
+        paneWorldBoxIntersectsRect(item, frame.world.grid),
+    );
+  }
+
+  private emitContinuousVisibilityChanges(
+    previous: ReadonlySet<PaneId>,
+    visible: ReadonlySet<PaneId>,
+  ): void {
+    for (const id of previous) {
+      if (visible.has(id)) continue;
+      const host = this.hosts.get(id);
+      if (host && this.decision(id).kind === "texture") host.surface.clear();
+      this.emit(id);
+    }
+    for (const id of visible) {
+      if (!previous.has(id)) this.emit(id);
+    }
   }
 
   protected presentationPhase(): PanePresentationPhase {
@@ -939,4 +964,17 @@ export abstract class PanePicturePresentation {
   protected abstract retireSeed(id: PaneId): void;
   protected abstract setOverviewPane(paneId: PaneId | null): void;
   protected abstract publish(): void;
+}
+
+function collectVisiblePaneIds(
+  items: readonly PaneRenderItem[],
+  previous: ReadonlySet<PaneId>,
+): { visible: Set<PaneId>; changed: boolean } {
+  const visible = new Set<PaneId>();
+  let changed = items.length !== previous.size;
+  for (const item of items) {
+    visible.add(item.paneId);
+    if (!changed && !previous.has(item.paneId)) changed = true;
+  }
+  return { visible, changed: changed || visible.size !== previous.size };
 }

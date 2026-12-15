@@ -141,6 +141,14 @@ export class PanePresentationEngine {
       pendingPaneRearrangements: this.pendingPaneRearrangements,
       progress: this.paneRearrangementProgress(),
     });
+    if (
+      this.presentingMotion &&
+      binding.lastTransform !== "" &&
+      binding.lastWidth === item.width &&
+      binding.lastHeight === item.height
+    ) {
+      return counts;
+    }
     applyPaneHost(binding, item, counts, { compactLayout });
     return counts;
   }

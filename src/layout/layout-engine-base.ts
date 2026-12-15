@@ -113,6 +113,7 @@ export abstract class WorkspaceLayoutEngineBase extends WorkspaceLayoutGeometry 
     };
     this.compactRenderScene = null;
     this.renderConfigurationVersion += 1;
+    this.invalidateGeometryCache();
     return true;
   }
 
@@ -139,6 +140,7 @@ export abstract class WorkspaceLayoutEngineBase extends WorkspaceLayoutGeometry 
     this.scene = { ...this.scene, fullPaneSizing };
     this.compactRenderScene = null;
     this.renderConfigurationVersion += 1;
+    this.invalidateGeometryCache();
   }
 
   setCompactLayout(compact: boolean, panePeekPx = 0): void {
@@ -152,6 +154,7 @@ export abstract class WorkspaceLayoutEngineBase extends WorkspaceLayoutGeometry 
     this.compactLayout = compact;
     this.compactPanePeekPx = nextPanePeek;
     this.renderConfigurationVersion += 1;
+    this.invalidateGeometryCache();
   }
 
   renderConfigurationRevision(): number {
@@ -327,6 +330,7 @@ export abstract class WorkspaceLayoutEngineBase extends WorkspaceLayoutGeometry 
     sizing = defaultCellSizing(),
   ): void {
     column.cells.push({ ...sizing, paneId, reserved: false });
+    this.invalidateGeometryCache();
   }
 
   protected cellSizingForPane(paneId: PaneId) {
@@ -416,6 +420,7 @@ export abstract class WorkspaceLayoutEngineBase extends WorkspaceLayoutGeometry 
         : { ...cell, heightPx: sizing.heightPx }),
       weight: sizing.weight,
     };
+    this.invalidateGeometryCache();
     return true;
   }
 
@@ -435,6 +440,7 @@ export abstract class WorkspaceLayoutEngineBase extends WorkspaceLayoutGeometry 
   }
 
   protected normalizeTransientCells(column: WorkspaceColumn): void {
+    this.invalidateGeometryCache();
     if (column.cells.some((cell) => cell.reserved)) {
       return;
     }
@@ -484,6 +490,7 @@ export abstract class WorkspaceLayoutEngineBase extends WorkspaceLayoutGeometry 
         column.previousProportionWidth = column.widthSpec.value;
       }
     }
+    this.invalidateGeometryCache();
   }
 
   resetWorkspaceSizing(): void {
@@ -509,6 +516,7 @@ export abstract class WorkspaceLayoutEngineBase extends WorkspaceLayoutGeometry 
         widthSpec: { ...widthSpec },
       };
     });
+    this.invalidateGeometryCache();
   }
 
   protected columnsInPlane(planeIndex: number): WorkspaceColumn[] {
@@ -532,6 +540,7 @@ export abstract class WorkspaceLayoutEngineBase extends WorkspaceLayoutGeometry 
         index,
         slotIndex: columnSlotIndex(column),
       }));
+    this.invalidateGeometryCache();
   }
 
   resizeColumn(columnId: ColumnId, width: ColumnWidthSpec): void {
@@ -578,6 +587,7 @@ export abstract class WorkspaceLayoutEngineBase extends WorkspaceLayoutGeometry 
         weight: cell.weight,
       };
     });
+    this.invalidateGeometryCache();
     return true;
   }
 

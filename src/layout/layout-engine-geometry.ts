@@ -61,6 +61,21 @@ export class WorkspaceLayoutGeometry {
 
   protected paneById = new Map<PaneId, WorkspacePane>();
 
+  private columnGeometryCache = new Map<string, ColumnGeometry>();
+
+  private rowGeometryCache = new Map<
+    string,
+    {
+      geometry: ColumnGeometry;
+      result: ReturnType<typeof gridRowGeometryForLayout>;
+    }
+  >();
+
+  protected invalidateGeometryCache(): void {
+    this.columnGeometryCache.clear();
+    this.rowGeometryCache.clear();
+  }
+
   protected resolvePaneWorldBoxes(
     viewport: Rect,
     maximizedPaneId: PaneId | null = null,
@@ -133,8 +148,13 @@ export class WorkspaceLayoutGeometry {
     geometry: ColumnGeometry,
     gridRange: GridRowRange = originGridRowRange(),
   ) {
+    const key = `${viewport.width}|${viewport.height}|${maximizedPaneId ?? ""}|${gridRange.minRow}|${gridRange.maxRow}|${gridRange.originRow}`;
+    const cached = this.rowGeometryCache.get(key);
+    if (cached && cached.geometry === geometry) {
+      return cached.result;
+    }
     const scene = this.renderScene();
-    return gridRowGeometryForLayout({
+    const result = gridRowGeometryForLayout({
       availableHeight: this.availablePaneHeight(viewport.height),
       columns: this.columns,
       fullSizePanes: this.compactLayout,
@@ -151,6 +171,9 @@ export class WorkspaceLayoutGeometry {
           geometry.gridWidthForColumn(columnSlotIndex(column)),
       },
     });
+    if (this.rowGeometryCache.size >= 16) this.rowGeometryCache.clear();
+    this.rowGeometryCache.set(key, { geometry, result });
+    return result;
   }
 
   protected availableWidth(viewportWidth: number): number {
@@ -169,6 +192,34 @@ export class WorkspaceLayoutGeometry {
     allowViewportOverflow = this.options.allowResizedPanesToOverflowViewport ??
       false,
     gridRange: GridColumnRange = originGridColumnRange(),
+  ): ColumnGeometry {
+    const cacheKey = columnGeometryCacheKey(
+      viewport,
+      maximizedPaneId,
+      columnGap,
+      allowViewportOverflow,
+      gridRange,
+    );
+    const cached = this.columnGeometryCache.get(cacheKey);
+    if (cached) return cached;
+    const result = this.computeColumnGeometry(
+      viewport,
+      maximizedPaneId,
+      columnGap,
+      allowViewportOverflow,
+      gridRange,
+    );
+    if (this.columnGeometryCache.size >= 16) this.columnGeometryCache.clear();
+    this.columnGeometryCache.set(cacheKey, result);
+    return result;
+  }
+
+  private computeColumnGeometry(
+    viewport: Rect,
+    maximizedPaneId: PaneId | null,
+    columnGap: number,
+    allowViewportOverflow: boolean,
+    gridRange: GridColumnRange,
   ): ColumnGeometry {
     const viewportWidth = viewport.width;
     const rawWidths = this.columns.map((column) =>
@@ -394,4 +445,14 @@ export class WorkspaceLayoutGeometry {
       ? Number.POSITIVE_INFINITY
       : this.availableViewportWidth(viewportWidth);
   }
+}
+
+function columnGeometryCacheKey(
+  viewport: Rect,
+  maximizedPaneId: PaneId | null,
+  columnGap: number,
+  allowViewportOverflow: boolean,
+  gridRange: GridColumnRange,
+): string {
+  return `${viewport.width}|${viewport.height}|${maximizedPaneId ?? ""}|${columnGap}|${allowViewportOverflow ? 1 : 0}|${gridRange.minColumn}|${gridRange.maxColumn}|${gridRange.originColumn}`;
 }

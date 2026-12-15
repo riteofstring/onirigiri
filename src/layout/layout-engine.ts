@@ -249,6 +249,7 @@ export class WorkspaceLikeLayoutEngine
       reserved: true,
       weight: splitWeight,
     });
+    this.invalidateGeometryCache();
     return true;
   }
 
