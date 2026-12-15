@@ -239,15 +239,19 @@ export class PaneCanvasSurface {
 
   private requestNativePresentation(primeNative: boolean): void {
     this.source.prepare(false);
-    const immediate = this.live || !this.hasCurrentFrame();
-    const display = immediate || primeNative;
+    const display = this.shouldDisplayNative(primeNative);
     if (display && this.source.isNative()) {
       this.source.reveal(this.live);
       this.callbacks.drawn(true, "dom");
     }
     if (!display && !this.canRestoreNativeWhenHidden()) return;
-    if (immediate) this.source.presentNow();
+    if (display && (this.live || !this.hasCurrentFrame()))
+      this.source.presentNow();
     this.source.present();
+  }
+
+  private shouldDisplayNative(primeNative: boolean): boolean {
+    return this.live || primeNative || !this.hasCurrentFrame();
   }
 
   private canRestoreNativeWhenHidden(): boolean {
@@ -355,7 +359,7 @@ export class PaneCanvasSurface {
   clear(): void {
     if (!this.context || this.captureAbort || this.disposed) return;
     this.context.unconfigure();
-    this.configure();
+    configurePaneWebGPUContext(this.context!, this.device!);
     this.canvas.width = this.canvas.height = 1;
     this.lastImage?.close();
     this.lastImage = null;
@@ -605,7 +609,7 @@ export class PaneCanvasSurface {
       this.failed(new Error("Onirigiri could not create a WebGPU canvas"));
       return;
     }
-    this.configure();
+    configurePaneWebGPUContext(this.context!, this.device!);
     this.initialized = true;
     this.unwatchDeviceLoss = PaneCanvasSurface.watchDeviceLoss(
       device,
@@ -660,10 +664,6 @@ export class PaneCanvasSurface {
     this.copyBudget.forget(this);
     if (!this.source.isNative()) this.callbacks.drawn(false);
     this.captureUnavailable();
-  }
-
-  private configure(): void {
-    configurePaneWebGPUContext(this.context!, this.device!);
   }
 
   private rasterSize(
@@ -936,7 +936,7 @@ export class PaneCanvasSurface {
       () => this.recordingScale,
       () => {
         this.context!.unconfigure();
-        this.configure();
+        configurePaneWebGPUContext(this.context!, this.device!);
         this.callbacks.drawn(false);
       },
     );
