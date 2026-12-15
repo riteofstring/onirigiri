@@ -2,7 +2,7 @@ import { useRef } from "react";
 
 import { WorkspaceLikeLayoutEngine } from "../layout/layout-engine.js";
 import { WorkspaceLayoutStore } from "../state/layout-store.js";
-import type { OnirigiriWorkspaceProps } from "./onirigiri-workspace-types.js";
+import type { ResolvedOnirigiriWorkspaceProps } from "./onirigiri-workspace-props.js";
 import { PanePresentationEngine } from "../presentation/pane-presentation-engine.js";
 import { createWorkspaceScene } from "./workspace-scene.js";
 import { WorkspaceGridCursorPresentation } from "./workspace-grid-cursor-presentation.js";
@@ -18,26 +18,8 @@ export interface OnirigiriRuntime {
   worldPresentation: WorkspaceWorldPresentation;
 }
 
-interface OnirigiriRuntimeOptions extends Pick<
-  OnirigiriWorkspaceProps,
-  "paneDefaults" | "paneTypeDefaults"
-> {
-  allowResizedPanesToOverflowViewport: boolean;
-  cameraModes: NonNullable<OnirigiriWorkspaceProps["cameraModes"]>;
-  cursorRunway: OnirigiriWorkspaceProps["cursorRunway"];
-  focusAnchor: NonNullable<OnirigiriWorkspaceProps["focusAnchor"]>;
-  gridAxes: NonNullable<OnirigiriWorkspaceProps["gridAxes"]>;
-  initialLayout: OnirigiriWorkspaceProps["initialLayout"];
-  initialPanes: NonNullable<OnirigiriWorkspaceProps["initialPanes"]>;
-  keepHeightWhenSplitting: boolean;
-  overviewCardMaxWidthPx: number | undefined;
-  overviewCardMinWidthPx: number | undefined;
-  paneLimits: OnirigiriWorkspaceProps["paneLimits"];
-  workspaceId: string;
-}
-
 export function useOnirigiriRuntime(
-  options: OnirigiriRuntimeOptions,
+  options: ResolvedOnirigiriWorkspaceProps,
 ): OnirigiriRuntime {
   const runtimeRef = useRef<OnirigiriRuntime | null>(null);
   if (!runtimeRef.current) {
@@ -61,7 +43,7 @@ function createOnirigiriRuntime({
   paneDefaults,
   paneTypeDefaults,
   workspaceId,
-}: OnirigiriRuntimeOptions): OnirigiriRuntime {
+}: ResolvedOnirigiriWorkspaceProps): OnirigiriRuntime {
   const { cursor, scene } = createWorkspaceScene({
     gridAxes,
     id: workspaceId,

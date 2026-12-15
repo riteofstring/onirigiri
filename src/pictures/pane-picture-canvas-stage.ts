@@ -1,3 +1,26 @@
+export function settlePaneCanvasStage(
+  canvas: HTMLCanvasElement,
+  signal: AbortSignal,
+): Promise<void> {
+  signal.throwIfAborted();
+  const view = canvas.ownerDocument.defaultView!;
+  return new Promise((resolve, reject) => {
+    const cleanup = () => signal.removeEventListener("abort", abort);
+    const abort = () => {
+      view.cancelAnimationFrame(frame);
+      cleanup();
+      reject(signal.reason);
+    };
+    let frame = view.requestAnimationFrame(() => {
+      frame = view.requestAnimationFrame(() => {
+        cleanup();
+        resolve();
+      });
+    });
+    signal.addEventListener("abort", abort, { once: true });
+  });
+}
+
 export function stagePaneCanvas(
   canvas: HTMLCanvasElement,
   preserveScroll: (update: () => void) => void,

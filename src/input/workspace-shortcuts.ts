@@ -7,34 +7,7 @@ interface OnirigiriShortcutKeyEvent {
   shiftKey: boolean;
 }
 
-export type OnirigiriShortcutAction =
-  | "createBlankSplitAbove"
-  | "createBlankSplitBelow"
-  | "focusDown"
-  | "focusFirstColumn"
-  | "focusLastColumn"
-  | "focusLeft"
-  | "focusRight"
-  | "focusUp"
-  | "movePaneDown"
-  | "movePaneLeft"
-  | "movePaneRight"
-  | "movePaneUp"
-  | "moveGroupDown"
-  | "moveGroupLeft"
-  | "moveGroupRight"
-  | "moveGroupUp"
-  | "insertAsSplitLeft"
-  | "insertAsSplitRight"
-  | "removeBlankSplitAbove"
-  | "removeBlankSplitBelow"
-  | "returnHome"
-  | "selectPaneGroup"
-  | "splitDown"
-  | "splitPlaneDown"
-  | "splitPlaneUp"
-  | "splitRight"
-  | "toggleOverview";
+export type OnirigiriShortcutAction = keyof typeof defaultOnirigiriShortcuts;
 
 export type OnirigiriShortcutScope = "application" | "workspace";
 
@@ -70,67 +43,64 @@ interface NormalizedOnirigiriShortcutBinding {
   binding: OnirigiriShortcutBinding;
 }
 
-const onirigiriShortcutActions: readonly OnirigiriShortcutAction[] = [
-  "createBlankSplitAbove",
-  "createBlankSplitBelow",
-  "focusDown",
-  "focusFirstColumn",
-  "focusLastColumn",
-  "focusLeft",
-  "focusRight",
-  "focusUp",
-  "movePaneDown",
-  "movePaneLeft",
-  "movePaneRight",
-  "movePaneUp",
-  "moveGroupDown",
-  "moveGroupLeft",
-  "moveGroupRight",
-  "moveGroupUp",
-  "insertAsSplitLeft",
-  "insertAsSplitRight",
-  "removeBlankSplitAbove",
-  "removeBlankSplitBelow",
-  "returnHome",
-  "selectPaneGroup",
-  "splitDown",
-  "splitPlaneDown",
-  "splitPlaneUp",
-  "splitRight",
-  "toggleOverview",
-];
+function modBindings(
+  { altKey = true, ctrlKey = false, shiftKey = false } = {},
+  ...keys: readonly string[]
+): readonly OnirigiriShortcutBinding[] {
+  return keys.map((key) => ({
+    altKey,
+    ctrlKey,
+    key,
+    metaKey: false,
+    shiftKey,
+  }));
+}
 
-export const defaultOnirigiriShortcuts: Readonly<
-  Record<OnirigiriShortcutAction, readonly OnirigiriShortcutBinding[]>
-> = {
-  createBlankSplitAbove: shiftOnirigiriModBindings("ArrowUp"),
-  createBlankSplitBelow: shiftOnirigiriModBindings("ArrowDown"),
-  focusDown: onirigiriModBindings("ArrowDown", "j"),
-  focusFirstColumn: onirigiriModBindings("Home"),
-  focusLastColumn: onirigiriModBindings("End"),
-  focusLeft: onirigiriModBindings("ArrowLeft", "h"),
-  focusRight: onirigiriModBindings("ArrowRight", "l"),
-  focusUp: onirigiriModBindings("ArrowUp", "k"),
-  movePaneDown: onirigiriModControlBindings("ArrowDown", "j"),
-  movePaneLeft: onirigiriModControlBindings("ArrowLeft", "h"),
-  movePaneRight: onirigiriModControlBindings("ArrowRight", "l"),
-  movePaneUp: onirigiriModControlBindings("ArrowUp", "k"),
-  moveGroupDown: shiftOnirigiriModControlBindings("ArrowDown"),
-  moveGroupLeft: shiftOnirigiriModControlBindings("ArrowLeft"),
-  moveGroupRight: shiftOnirigiriModControlBindings("ArrowRight"),
-  moveGroupUp: shiftOnirigiriModControlBindings("ArrowUp"),
-  insertAsSplitLeft: shiftOnirigiriModBindings("ArrowLeft"),
-  insertAsSplitRight: shiftOnirigiriModBindings("ArrowRight"),
-  removeBlankSplitAbove: shiftOnirigiriModControlBindings("Home"),
-  removeBlankSplitBelow: shiftOnirigiriModControlBindings("End"),
-  returnHome: shiftOnirigiriModBindings("Home"),
-  selectPaneGroup: shiftOnirigiriModBindings("g"),
-  splitDown: [controlShiftBinding("Enter", true)],
-  splitPlaneDown: [controlShiftBinding("}")],
-  splitPlaneUp: [controlShiftBinding("{")],
-  splitRight: [controlShiftBinding("Enter")],
-  toggleOverview: onirigiriModBindings("o"),
-};
+export const defaultOnirigiriShortcuts = {
+  createBlankSplitAbove: modBindings({ shiftKey: true }, "ArrowUp"),
+  createBlankSplitBelow: modBindings({ shiftKey: true }, "ArrowDown"),
+  focusDown: modBindings({}, "ArrowDown", "j"),
+  focusFirstColumn: modBindings({}, "Home"),
+  focusLastColumn: modBindings({}, "End"),
+  focusLeft: modBindings({}, "ArrowLeft", "h"),
+  focusRight: modBindings({}, "ArrowRight", "l"),
+  focusUp: modBindings({}, "ArrowUp", "k"),
+  movePaneDown: modBindings({ ctrlKey: true }, "ArrowDown", "j"),
+  movePaneLeft: modBindings({ ctrlKey: true }, "ArrowLeft", "h"),
+  movePaneRight: modBindings({ ctrlKey: true }, "ArrowRight", "l"),
+  movePaneUp: modBindings({ ctrlKey: true }, "ArrowUp", "k"),
+  moveGroupDown: modBindings({ ctrlKey: true, shiftKey: true }, "ArrowDown"),
+  moveGroupLeft: modBindings({ ctrlKey: true, shiftKey: true }, "ArrowLeft"),
+  moveGroupRight: modBindings({ ctrlKey: true, shiftKey: true }, "ArrowRight"),
+  moveGroupUp: modBindings({ ctrlKey: true, shiftKey: true }, "ArrowUp"),
+  insertAsSplitLeft: modBindings({ shiftKey: true }, "ArrowLeft"),
+  insertAsSplitRight: modBindings({ shiftKey: true }, "ArrowRight"),
+  removeBlankSplitAbove: modBindings({ ctrlKey: true, shiftKey: true }, "Home"),
+  removeBlankSplitBelow: modBindings({ ctrlKey: true, shiftKey: true }, "End"),
+  returnHome: modBindings({ shiftKey: true }, "Home"),
+  selectPaneGroup: modBindings({ shiftKey: true }, "g"),
+  splitDown: modBindings(
+    { altKey: true, ctrlKey: true, shiftKey: true },
+    "Enter",
+  ),
+  splitPlaneDown: modBindings(
+    { altKey: false, ctrlKey: true, shiftKey: true },
+    "}",
+  ),
+  splitPlaneUp: modBindings(
+    { altKey: false, ctrlKey: true, shiftKey: true },
+    "{",
+  ),
+  splitRight: modBindings(
+    { altKey: false, ctrlKey: true, shiftKey: true },
+    "Enter",
+  ),
+  toggleOverview: modBindings({}, "o"),
+} as const satisfies Record<string, readonly OnirigiriShortcutBinding[]>;
+
+const onirigiriShortcutActions = Object.keys(
+  defaultOnirigiriShortcuts,
+) as readonly OnirigiriShortcutAction[];
 
 export function normalizeOnirigiriShortcutBindings(
   shortcuts: OnirigiriShortcutBindings | false | undefined,
@@ -261,59 +231,6 @@ export function isAppleKeyboard(): boolean {
     typeof navigator !== "undefined" &&
     /Mac|iPhone|iPad|iPod/.test(navigator.platform)
   );
-}
-
-function controlShiftBinding(
-  key: string,
-  altKey = false,
-): OnirigiriShortcutBinding {
-  return {
-    altKey,
-    ctrlKey: true,
-    key,
-    metaKey: false,
-    shiftKey: true,
-  };
-}
-
-function onirigiriModBindings(
-  ...keys: readonly string[]
-): OnirigiriShortcutBinding[] {
-  return keys.map((key) => onirigiriModBinding(key));
-}
-
-function onirigiriModControlBindings(
-  ...keys: readonly string[]
-): OnirigiriShortcutBinding[] {
-  return keys.map((key) => onirigiriModBinding(key, true));
-}
-
-function shiftOnirigiriModBindings(
-  ...keys: readonly string[]
-): OnirigiriShortcutBinding[] {
-  return keys.map((key) => ({ ...onirigiriModBinding(key), shiftKey: true }));
-}
-
-function shiftOnirigiriModControlBindings(
-  ...keys: readonly string[]
-): OnirigiriShortcutBinding[] {
-  return keys.map((key) => ({
-    ...onirigiriModBinding(key, true),
-    shiftKey: true,
-  }));
-}
-
-function onirigiriModBinding(
-  key: string,
-  ctrlKey = false,
-): OnirigiriShortcutBinding {
-  return {
-    altKey: true,
-    ctrlKey,
-    key,
-    metaKey: false,
-    shiftKey: false,
-  };
 }
 
 function isOnirigiriShortcutBinding(

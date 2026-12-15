@@ -103,8 +103,8 @@ export const OnirigiriWorkspace = forwardRef<
   OnirigiriWorkspaceHandle,
   OnirigiriWorkspaceProps
 >(function OnirigiriWorkspace(unresolvedProps, forwardedRef) {
+  const props = resolveOnirigiriWorkspaceProps(unresolvedProps);
   const {
-    allowResizedPanesToOverflowViewport,
     ariaLabel,
     cameraModes,
     cameraMotion,
@@ -120,10 +120,6 @@ export const OnirigiriWorkspace = forwardRef<
     focusCamera,
     focusPlacement,
     focusHighlight,
-    gridAxes,
-    initialLayout,
-    initialPanes,
-    keepHeightWhenSplitting,
     minimapAdjustable,
     minimapPlacement,
     onLayoutChange,
@@ -134,7 +130,6 @@ export const OnirigiriWorkspace = forwardRef<
     onPresentationModeChange,
     overviewCardMaxWidthPx,
     overviewCardMinWidthPx,
-    paneLimits,
     paneLink,
     paneDefaults,
     paneTypeDefaults,
@@ -166,23 +161,8 @@ export const OnirigiriWorkspace = forwardRef<
     styles,
     tokens,
     workspaceId,
-  } = resolveOnirigiriWorkspaceProps(unresolvedProps);
-  const runtime = useOnirigiriRuntime({
-    allowResizedPanesToOverflowViewport,
-    cameraModes,
-    cursorRunway,
-    focusAnchor,
-    gridAxes,
-    initialLayout,
-    initialPanes,
-    keepHeightWhenSplitting,
-    overviewCardMaxWidthPx,
-    overviewCardMinWidthPx,
-    paneLimits,
-    paneDefaults,
-    paneTypeDefaults,
-    workspaceId,
-  });
+  } = props;
+  const runtime = useOnirigiriRuntime(props);
   const defaultsConfiguration = useMemo(
     () => ({ paneDefaults, paneTypeDefaults }),
     [paneDefaults, paneTypeDefaults],

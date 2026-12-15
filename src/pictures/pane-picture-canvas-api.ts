@@ -1,3 +1,38 @@
+declare const GPUTextureUsage: {
+  readonly COPY_SRC: number;
+  readonly COPY_DST: number;
+  readonly TEXTURE_BINDING: number;
+  readonly RENDER_ATTACHMENT: number;
+};
+
+export function configurePaneWebGPUContext(
+  context: GPUCanvasContext,
+  device: GPUDevice,
+): void {
+  context.configure({
+    device,
+    format: "rgba8unorm",
+    alphaMode: "premultiplied",
+    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+}
+
+export function createPaneCaptureTexture(
+  device: GPUDevice,
+  width: number,
+  height: number,
+): GPUTexture {
+  return device.createTexture({
+    size: [width, height],
+    format: "rgba8unorm",
+    usage:
+      GPUTextureUsage.COPY_DST |
+      GPUTextureUsage.COPY_SRC |
+      GPUTextureUsage.RENDER_ATTACHMENT |
+      GPUTextureUsage.TEXTURE_BINDING,
+  });
+}
+
 export interface ElementImage {
   readonly width?: number;
   close(): void;

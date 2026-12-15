@@ -4,38 +4,7 @@ import {
   defaultWorkspaceGridAxes,
 } from "../types.js";
 
-type DefaultedOnirigiriWorkspaceProp =
-  | "allowResizedPanesToOverflowViewport"
-  | "ariaLabel"
-  | "cameraModes"
-  | "compactBreakpoint"
-  | "compactPanePeek"
-  | "directionControlMode"
-  | "focusAnchor"
-  | "focusCamera"
-  | "focusPlacement"
-  | "focusPaneOnPointer"
-  | "gridAxes"
-  | "initialLayout"
-  | "initialPanes"
-  | "keepHeightWhenSplitting"
-  | "minimapAdjustable"
-  | "panePictures"
-  | "pictureBudgetBytes"
-  | "pictureRasterBudgetBytes"
-  | "pictureMinLongEdgePx"
-  | "captureMissingOverviewPictures"
-  | "retainedAreaBudgetViewports"
-  | "preloadMarginPanes"
-  | "shortcutScope"
-  | "showControls"
-  | "showMinimap"
-  | "showOverviewControl"
-  | "workspaceId";
-
-const defaults: Required<
-  Pick<OnirigiriWorkspaceProps, DefaultedOnirigiriWorkspaceProp>
-> = {
+const defaults = {
   allowResizedPanesToOverflowViewport: false,
   keepHeightWhenSplitting: false,
   ariaLabel: "Onirigiri workspace",
@@ -63,20 +32,25 @@ const defaults: Required<
   showMinimap: false,
   showOverviewControl: true,
   workspaceId: "onirigiri-workspace",
-};
+} satisfies Partial<OnirigiriWorkspaceProps>;
 
-type ResolvedOnirigiriWorkspaceProps = Omit<
+type DefaultedKey = keyof typeof defaults;
+
+export type ResolvedOnirigiriWorkspaceProps = Omit<
   OnirigiriWorkspaceProps,
-  DefaultedOnirigiriWorkspaceProp
+  DefaultedKey
 > &
-  typeof defaults;
+  Required<Pick<OnirigiriWorkspaceProps, DefaultedKey>>;
 
 export function resolveOnirigiriWorkspaceProps(
   props: OnirigiriWorkspaceProps,
 ): ResolvedOnirigiriWorkspaceProps {
   return {
     ...props,
-    ...withDefinedOverrides(defaults, props),
+    ...withDefinedOverrides(
+      defaults as Required<Pick<OnirigiriWorkspaceProps, DefaultedKey>>,
+      props,
+    ),
   };
 }
 

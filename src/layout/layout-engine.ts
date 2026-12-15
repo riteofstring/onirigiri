@@ -893,21 +893,11 @@ export class WorkspaceLikeLayoutEngine
   }
 
   splitPaneToPlane(paneId: PaneId, direction: "up" | "down"): PaneId {
-    const source = this.locationForPane(paneId);
-    if (!source) {
-      return this.openPane({});
-    }
-    const sourceColumn = this.columns[source.columnIndex];
-    const targetPlaneIndex = this.insertPlaneBeside(
-      source.planeIndex,
-      direction,
+    return this.openPaneNearPane(
+      paneId,
+      direction === "up" ? "above" : "below",
+      {},
     );
-    const columnId = this.insertColumnInPlaneSlot(
-      targetPlaneIndex,
-      sourceColumn ? columnSlotIndex(sourceColumn) : source.planeColumnIndex,
-      sourceColumn?.widthSpec,
-    ).columnId;
-    return this.openPane({ columnId });
   }
 }
 

@@ -483,7 +483,12 @@ function panePlaceholderContent({
   if (showPicture) return null;
   if (error) return <span role="alert">{error}</span>;
   if (renderPanePlaceholder) return renderPanePlaceholder(pane, presentation);
-  return <PanePlaceholderLabel error={null} title={pane.title} />;
+  return (
+    <>
+      <OnirigiriIcon name="overview" />
+      <span>{pane.title}</span>
+    </>
+  );
 }
 
 function usePaneContentLayout(pane: WorkspacePane) {
@@ -620,23 +625,6 @@ function paneContentRuntime(
   return runtimeState === "live" && (warming & 8) === 0
     ? "frozen"
     : runtimeState;
-}
-
-function PanePlaceholderLabel({
-  error,
-  title,
-}: {
-  error: string | null;
-  title: string;
-}) {
-  return error ? (
-    <span role="alert">{error}</span>
-  ) : (
-    <>
-      <OnirigiriIcon name="overview" />
-      <span>{title}</span>
-    </>
-  );
 }
 
 function PanePicture({

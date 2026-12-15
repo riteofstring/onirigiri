@@ -5,6 +5,8 @@ import {
 } from "./pane-live-copy-budget.js";
 import {
   canDrawElementImages,
+  configurePaneWebGPUContext,
+  createPaneCaptureTexture,
   drawElementImage,
   elementImageWidth,
   markElementCanvas,
@@ -16,7 +18,10 @@ import {
   paneCanvasRasterSize,
   readPaneCanvasTexture,
 } from "./pane-picture-canvas-readback.js";
-import { stagePaneCanvas } from "./pane-picture-canvas-stage.js";
+import {
+  settlePaneCanvasStage,
+  stagePaneCanvas,
+} from "./pane-picture-canvas-stage.js";
 import { PanePictureCaptureClient } from "./pane-picture-capture-client.js";
 import { PanePictureContent } from "./pane-picture-content.js";
 import { PanePictureResize } from "./pane-picture-resize.js";
@@ -24,13 +29,6 @@ import {
   displayPaneCapture,
   preparePaneCaptureDisplay,
 } from "./pane-picture-texture.js";
-
-declare const GPUTextureUsage: {
-  readonly COPY_SRC: number;
-  readonly COPY_DST: number;
-  readonly TEXTURE_BINDING: number;
-  readonly RENDER_ATTACHMENT: number;
-};
 
 interface PaneCanvasSnapshotRequest {
   signal: AbortSignal;
@@ -241,15 +239,19 @@ export class PaneCanvasSurface {
 
   private requestNativePresentation(primeNative: boolean): void {
     this.source.prepare(false);
-    const display = this.live || primeNative || !this.hasCurrentFrame();
+    const immediate = this.live || !this.hasCurrentFrame();
+    const display = immediate || primeNative;
     if (display && this.source.isNative()) {
       this.source.reveal(this.live);
       this.callbacks.drawn(true, "dom");
     }
-    if (!display && !this.nativeOnly && !this.canRestoreNativeContent()) return;
-    if (display && (this.live || !this.hasCurrentFrame()))
-      this.source.presentNow();
+    if (!display && !this.canRestoreNativeWhenHidden()) return;
+    if (immediate) this.source.presentNow();
     this.source.present();
+  }
+
+  private canRestoreNativeWhenHidden(): boolean {
+    return this.nativeOnly || this.canRestoreNativeContent();
   }
 
   private presentationBlocked(): boolean {
@@ -522,7 +524,6 @@ export class PaneCanvasSurface {
       signal.removeEventListener("abort", restore);
     }
     try {
-      // The capture no longer blocks presentation, so content that was native returns there in the same step.
       if (this.captureAbort?.signal === signal) this.captureAbort = null;
       restore();
       onRecorded();
@@ -593,23 +594,7 @@ export class PaneCanvasSurface {
   }
 
   private settleStage(signal: AbortSignal): Promise<void> {
-    signal.throwIfAborted();
-    const view = this.canvas.ownerDocument.defaultView!;
-    return new Promise((resolve, reject) => {
-      const cleanup = () => signal.removeEventListener("abort", abort);
-      const abort = () => {
-        view.cancelAnimationFrame(frame);
-        cleanup();
-        reject(signal.reason);
-      };
-      let frame = view.requestAnimationFrame(() => {
-        frame = view.requestAnimationFrame(() => {
-          cleanup();
-          resolve();
-        });
-      });
-      signal.addEventListener("abort", abort, { once: true });
-    });
+    return settlePaneCanvasStage(this.canvas, signal);
   }
 
   private initialize = (device: GPUDevice): void => {
@@ -634,9 +619,6 @@ export class PaneCanvasSurface {
     Set<WeakRef<PaneCanvasSurface>>
   >();
 
-  // The device outlives every pane. A reaction created inside an instance method keeps that
-  // instance, and its pane's content, alive through the method's scope even behind a WeakRef;
-  // this static scope holds WeakRefs alone, behind one reaction per device.
   private static watchDeviceLoss(
     device: GPUDevice,
     surface: WeakRef<PaneCanvasSurface>,
@@ -681,12 +663,7 @@ export class PaneCanvasSurface {
   }
 
   private configure(): void {
-    this.context!.configure({
-      device: this.device!,
-      format: "rgba8unorm",
-      alphaMode: "premultiplied",
-      usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
-    });
+    configurePaneWebGPUContext(this.context!, this.device!);
   }
 
   private rasterSize(
@@ -910,15 +887,7 @@ export class PaneCanvasSurface {
   }
 
   private captureTexture(size: { width: number; height: number }): GPUTexture {
-    return this.device!.createTexture({
-      size: [size.width, size.height],
-      format: "rgba8unorm",
-      usage:
-        GPUTextureUsage.COPY_DST |
-        GPUTextureUsage.COPY_SRC |
-        GPUTextureUsage.RENDER_ATTACHMENT |
-        GPUTextureUsage.TEXTURE_BINDING,
-    });
+    return createPaneCaptureTexture(this.device!, size.width, size.height);
   }
 
   private capturePaint(

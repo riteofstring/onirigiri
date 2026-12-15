@@ -1,23 +1,16 @@
 import {
   canDrawElementImages,
+  configurePaneWebGPUContext,
+  createPaneCaptureTexture,
   drawElementImage,
+  type ElementImage,
 } from "./pane-picture-canvas-api.js";
 import {
   encodeOnCurrentThread,
   readPaneCanvasTexture,
 } from "./pane-picture-canvas-readback.js";
 
-declare const GPUTextureUsage: {
-  readonly COPY_SRC: number;
-  readonly COPY_DST: number;
-  readonly TEXTURE_BINDING: number;
-  readonly RENDER_ATTACHMENT: number;
-};
-
-export interface PaneCaptureImage {
-  readonly width?: number;
-  close(): void;
-}
+export type PaneCaptureImage = ElementImage;
 
 export type PaneCaptureRequest =
   | { type: "prepare"; canvas: OffscreenCanvas }
@@ -66,19 +59,11 @@ async function prepare(canvas: OffscreenCanvas): Promise<void> {
   if (!adapter) throw new Error("Pane capture worker has no WebGPU adapter");
   const device = await adapter.requestDevice();
   const context = canvas.getContext("webgpu") as GPUCanvasContext | null;
-  if (
-    !context ||
-    !canDrawElementImages(device.queue)
-  ) {
+  if (!context || !canDrawElementImages(device.queue)) {
     device.destroy();
     throw new Error("Pane capture worker lacks HTML-in-Canvas");
   }
-  context.configure({
-    device,
-    format: "rgba8unorm",
-    alphaMode: "premultiplied",
-    usage: GPUTextureUsage.COPY_DST | GPUTextureUsage.RENDER_ATTACHMENT,
-  });
+  configurePaneWebGPUContext(context, device);
   source = { device, canvas, context };
   device.addEventListener("uncapturederror", (event) => failed(event.error));
   void device.lost.then((info) => {
@@ -122,15 +107,7 @@ async function capture(
   try {
     if (!source) throw new Error("Pane capture worker is not prepared");
     const { device } = source;
-    texture = device.createTexture({
-      size: [request.width, request.height],
-      format: "rgba8unorm",
-      usage:
-        GPUTextureUsage.COPY_DST |
-        GPUTextureUsage.COPY_SRC |
-        GPUTextureUsage.TEXTURE_BINDING |
-        GPUTextureUsage.RENDER_ATTACHMENT,
-    });
+    texture = createPaneCaptureTexture(device, request.width, request.height);
     drawElementImage(device.queue, request.image, texture, false);
     image = await readPaneCanvasTexture(
       device,
