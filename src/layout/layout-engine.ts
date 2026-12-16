@@ -917,6 +917,8 @@ function focusBounds(
   };
 }
 
+const focusRevealTolerancePx = 1;
+
 function focusRevealTarget(
   { current, camera, placement, vertical }: FocusReveal,
   box: WorkspaceGridCellBox,
@@ -935,8 +937,10 @@ function focusRevealTarget(
   const { left, top } = bounds;
   const right = bounds.right - box.width;
   const bottom = bounds.bottom - box.height;
-  const clippedX = x < left || x > right;
-  const clippedY = y < top || y > bottom;
+  const clippedX =
+    x < left - focusRevealTolerancePx || x > right + focusRevealTolerancePx;
+  const clippedY =
+    y < top - focusRevealTolerancePx || y > bottom + focusRevealTolerancePx;
   const visible = !clippedX && !clippedY;
   if (visible && camera === "if-needed") {
     return current;

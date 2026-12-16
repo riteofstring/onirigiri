@@ -378,15 +378,17 @@ export class PanePresentationEngine {
     if (!this.workspaceHost) {
       return;
     }
-    const overviewProgress = snapshot.overviewProgress.toFixed(4);
-    if (this.lastOverviewProgress !== overviewProgress) {
-      this.lastOverviewProgress = overviewProgress;
-      this.workspaceHost.setAttribute(
-        "data-overview-progress",
-        overviewProgress,
-      );
-    }
     const overviewTransitioning = overviewTransitionIsActive(snapshot);
+    if (!overviewTransitioning || this.lastOverviewProgress === "") {
+      const overviewProgress = snapshot.overviewProgress.toFixed(4);
+      if (this.lastOverviewProgress !== overviewProgress) {
+        this.lastOverviewProgress = overviewProgress;
+        this.workspaceHost.setAttribute(
+          "data-overview-progress",
+          overviewProgress,
+        );
+      }
+    }
     if (this.lastOverviewTransitioning !== overviewTransitioning) {
       this.lastOverviewTransitioning = overviewTransitioning;
       this.workspaceHost.classList.toggle(

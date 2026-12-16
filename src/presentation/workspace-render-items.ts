@@ -35,6 +35,7 @@ interface ZoomEndpointFrames {
   key: string;
   normalItems: PaneRenderItem[];
   overviewItems: PaneRenderItem[];
+  transitionVisible: ReadonlySet<string>;
 }
 
 export class WorkspaceRenderItemRenderer {
@@ -455,7 +456,7 @@ function screenWorkspaceRenderItems(
   }
 
   const endpointKey = zoomEndpointFrameKey(snapshot, viewport, compactLayout);
-  const { normalItems, overviewItems } =
+  const { normalItems, overviewItems, transitionVisible } =
     cache?.resolveZoomEndpointFrames(endpointKey, () =>
       zoomEndpointFrameItems(engine, commonFrame, snapshot),
     ) ?? zoomEndpointFrameItems(engine, commonFrame, snapshot);
@@ -471,6 +472,7 @@ function screenWorkspaceRenderItems(
     viewport,
     true,
     snapshot.presentationMode === "overview" ? overviewItems : normalItems,
+    transitionVisible,
   );
 }
 
@@ -651,27 +653,34 @@ function zoomEndpointFrameItems(
   >,
   snapshot: WorkspaceLayoutSnapshot,
 ): Omit<ZoomEndpointFrames, "key"> {
+  const normalItems = frameItems(engine, {
+    ...commonFrame,
+    horizontalAnchorOffset: snapshot.horizontalAnchorOffset,
+    presentationMode: "normal",
+    scrollColumn: snapshot.scrollColumn,
+    scrollRow: snapshot.scrollRow,
+    verticalAnchorOffset: snapshot.verticalAnchorOffset,
+  });
+  const overviewItems = frameItems(engine, {
+    ...commonFrame,
+    overviewPanX: snapshot.overviewPanX,
+    overviewPanY: snapshot.overviewPanY,
+    overviewFollowOffsetX: snapshot.overviewFollowOffsetX,
+    overviewFollowOffsetY: snapshot.overviewFollowOffsetY,
+    overviewFixedScale: snapshot.overviewFixedScale,
+    overviewZoom: snapshot.overviewZoom,
+    presentationMode: "overview",
+    scrollColumn: 0,
+    scrollRow: 0,
+  });
   return {
-    normalItems: frameItems(engine, {
-      ...commonFrame,
-      horizontalAnchorOffset: snapshot.horizontalAnchorOffset,
-      presentationMode: "normal",
-      scrollColumn: snapshot.scrollColumn,
-      scrollRow: snapshot.scrollRow,
-      verticalAnchorOffset: snapshot.verticalAnchorOffset,
-    }),
-    overviewItems: frameItems(engine, {
-      ...commonFrame,
-      overviewPanX: snapshot.overviewPanX,
-      overviewPanY: snapshot.overviewPanY,
-      overviewFollowOffsetX: snapshot.overviewFollowOffsetX,
-      overviewFollowOffsetY: snapshot.overviewFollowOffsetY,
-      overviewFixedScale: snapshot.overviewFixedScale,
-      overviewZoom: snapshot.overviewZoom,
-      presentationMode: "overview",
-      scrollColumn: 0,
-      scrollRow: 0,
-    }),
+    normalItems,
+    overviewItems,
+    transitionVisible: collectVisiblePaneIds(
+      normalItems,
+      overviewItems,
+      commonFrame.viewport,
+    ),
   };
 }
 
@@ -772,12 +781,28 @@ function frameItems(
   return items;
 }
 
+function collectVisiblePaneIds(
+  normalItems: readonly PaneRenderItem[],
+  overviewItems: readonly PaneRenderItem[],
+  viewport: Rect,
+): Set<string> {
+  const visible = new Set<string>();
+  for (const item of normalItems) {
+    if (paneIntersectsViewport(item, viewport)) visible.add(item.paneId);
+  }
+  for (const item of overviewItems) {
+    if (paneIntersectsViewport(item, viewport)) visible.add(item.paneId);
+  }
+  return visible;
+}
+
 function applyRuntimeState(
   items: PaneRenderItem[],
   moving: boolean,
   viewport: Rect,
   paused: boolean,
   settledItems?: readonly PaneRenderItem[],
+  transitionVisible?: ReadonlySet<string>,
 ): PaneRenderItem[] {
   const settledVisible =
     settledItems &&
@@ -787,7 +812,9 @@ function applyRuntimeState(
         .map((item) => item.paneId),
     );
   for (const item of items) {
-    const visible = paneIntersectsViewport(item, viewport);
+    const visible = transitionVisible
+      ? transitionVisible.has(item.paneId)
+      : paneIntersectsViewport(item, viewport);
     item.visible = visible;
     item.settledVisible = settledVisible
       ? settledVisible.has(item.paneId)
