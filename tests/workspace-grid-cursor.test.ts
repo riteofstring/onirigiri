@@ -90,6 +90,36 @@ describe("workspace grid cursor", () => {
     });
   });
 
+  it("enters a split stack at the nearest edge when changing rows", () => {
+    const { scene, cursor } = createWorkspaceScene({
+      panes: ["top", "next"].map((paneId, planeIndex) => ({
+        paneId,
+        columnId: paneId,
+        planeIndex,
+        slotIndex: 0,
+        surfaceKind: "test",
+        title: paneId,
+      })),
+    });
+    const store = new WorkspaceLayoutStore(
+      new WorkspaceLikeLayoutEngine(scene),
+      scene,
+      cursor,
+    );
+    const bottom = store.splitPane("top", "down");
+    expect(store.getSnapshot().focusedPaneId).toBe(bottom);
+    store.moveFocus("down");
+    expect(store.getSnapshot().focusedPaneId).toBe("next");
+    store.moveFocus("up");
+    expect(store.getSnapshot().focusedPaneId).toBe(bottom);
+    store.moveFocus("up");
+    expect(store.getSnapshot().focusedPaneId).toBe("top");
+    store.moveFocus("up");
+    expect(store.getSnapshot().focusedPaneId).toBeNull();
+    store.moveFocus("down");
+    expect(store.getSnapshot().focusedPaneId).toBe("top");
+  });
+
   it("persists and restores a distant empty selected cell in schema 4", () => {
     const source = createWorkspaceScene({
       panes: [

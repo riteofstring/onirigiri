@@ -156,6 +156,9 @@ with the existing animated or reduced-motion presentation.
 Spatial grid coordinates are signed safe integers with no camera or structural
 edge. Horizontal topology permits vertical traversal within a split stack but
 prevents transitions to another logical row; spatial topology permits both axes.
+When crossing rows, focus enters the adjacent stack at its nearest edge. Up
+selects the bottom split and Down selects the top split. An empty row keeps
+split zero.
 An optional non-negative cursor runway restricts adjacent empty-cell navigation
 to the current pane extrema plus its configured distance. Pane operations, direct
 focus, restoration and camera targets remain unrestricted. The scene stores

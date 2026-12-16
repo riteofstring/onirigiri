@@ -213,11 +213,12 @@ function nextVerticalGridCursor(
   }
   const row = adjacentGridCoordinate(current.row, directionDelta(direction));
   if (row === null) return null;
-  return normalizeWorkspaceGridCursor(scene, {
-    column: current.column,
-    row,
-    split: 0,
-  });
+  const target = { column: current.column, row, split: 0 };
+  if (direction === "up") {
+    const column = workspaceColumnAtGridCursor(scene, target);
+    if (column?.cells.length) target.split = column.cells.length - 1;
+  }
+  return target;
 }
 
 function directionDelta(direction: FocusDirection): -1 | 1 {
