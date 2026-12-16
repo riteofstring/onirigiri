@@ -328,6 +328,10 @@ export class WorkspaceLayoutStore extends WorkspaceLayoutCamera {
     ) {
       return false;
     }
+    if (nextCursor.row < current.row) {
+      const column = workspaceColumnAtGridCursor(scene, nextCursor);
+      if (column?.cells.length) nextCursor.split = column.cells.length - 1;
+    }
     this.setCursor(nextCursor, scene);
     return true;
   }
