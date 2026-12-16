@@ -16,6 +16,7 @@ import type {
 } from "./pane-presentation-engine.js";
 import type {
   OnirigiriFocusHighlightMotion,
+  OnirigiriFocusHighlightStyle,
   OnirigiriMotionCurve,
   PaneRenderItem,
   Rect,
@@ -94,6 +95,7 @@ interface WorkspaceFrameSchedulerOptions {
 export interface WorkspaceFrameMotionOptions {
   camera: ResolvedCameraMotion;
   highlight: OnirigiriFocusHighlightMotion;
+  highlightStyle?: OnirigiriFocusHighlightStyle;
 }
 
 const defaultFrameMotionOptions: WorkspaceFrameMotionOptions = {
@@ -677,6 +679,7 @@ export class WorkspaceFrameScheduler {
     const { curve, followsStoreCamera } = this.cursorMotion(snapshot);
     const wasActive = motionIsActive(this.options.cursorPresentation);
     const initialFramePending = this.cursorMotionInitialFramePending;
+    const style = this.motionOptions().highlightStyle ?? "glide";
     const retargeted =
       this.options.cursorPresentation?.retarget(
         this.renderCursorForSnapshot(
@@ -684,6 +687,7 @@ export class WorkspaceFrameScheduler {
           workspaceSnapshotIsMoving(snapshot),
         ),
         curve,
+        style,
       ) ?? false;
     this.cursorMotionInitialFramePending =
       retargeted &&

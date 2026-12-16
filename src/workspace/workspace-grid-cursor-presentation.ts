@@ -4,9 +4,16 @@ import {
 } from "../presentation/motion-curve.js";
 import { syncTransformMotionHint } from "../presentation/transform-motion-hint.js";
 import type {
+  OnirigiriFocusHighlightStyle,
   OnirigiriMotionCurve,
   WorkspaceGridCursorRenderItem,
 } from "../types.js";
+
+const cursorFadeMotionCurve: OnirigiriMotionCurve = {
+  durationMs: 100,
+  easing: (progress) => progress,
+};
+const cursorFadeOutSplit = 0.4;
 
 interface CursorBox {
   height: number;
@@ -29,6 +36,7 @@ interface CursorBinding {
   lastCellKind: string | null;
   lastHeight: number;
   lastMoving: boolean | null;
+  lastOpacity: string;
   lastPresentationMode: string | null;
   lastScale: number;
   lastTransform: string;
@@ -36,7 +44,12 @@ interface CursorBinding {
   lastWidth: number;
   lastX: number;
   lastY: number;
-  motion: { from: CursorBox; fromScale: number; to: CursorBox } | null;
+  motion: {
+    from: CursorBox;
+    fromScale: number;
+    style: OnirigiriFocusHighlightStyle;
+    to: CursorBox;
+  } | null;
   motionHint: Animation | null;
   motionProgress: number;
 }
@@ -107,12 +120,14 @@ export class WorkspaceGridCursorPresentation {
       true,
     );
     counts.transformWrites += writeTransform(binding, geometry, worldScale);
+    writeOpacity(binding, cursorOpacity(binding));
     return counts;
   }
 
   retarget(
     item: WorkspaceGridCursorRenderItem,
     curve: OnirigiriMotionCurve = defaultCameraMotion.overview,
+    style: OnirigiriFocusHighlightStyle = "glide",
   ): boolean {
     const binding = this.binding;
     const from = binding ? displayedCursorBox(binding) : null;
@@ -122,16 +137,18 @@ export class WorkspaceGridCursorPresentation {
         binding.motion = null;
         binding.motionHint?.cancel();
         binding.motionHint = null;
+        writeOpacity(binding, "");
       }
       return false;
     }
     binding.motion = {
       from,
       fromScale: binding.lastScale,
+      style,
       to,
     };
     binding.motionProgress = 0;
-    this.timeline.restart(curve);
+    this.timeline.restart(style === "fade" ? cursorFadeMotionCurve : curve);
     return true;
   }
 
@@ -170,6 +187,7 @@ export class WorkspaceGridCursorPresentation {
       this.binding.motionProgress = 1;
       this.binding.motionHint?.cancel();
       this.binding.motionHint = null;
+      writeOpacity(this.binding, "");
     }
   }
 }
@@ -181,6 +199,7 @@ function createCursorBinding(host: HTMLElement): CursorBinding {
     lastCellKind: null,
     lastHeight: Number.NaN,
     lastMoving: null,
+    lastOpacity: "",
     lastPresentationMode: null,
     lastScale: Number.NaN,
     lastTransform: "",
@@ -202,6 +221,19 @@ function presentedCursorGeometry(
     return cursorGeometryForItem(item);
   }
   const progress = binding.motionProgress;
+  if (binding.motion.style === "fade") {
+    if (progress < cursorFadeOutSplit) {
+      const scale = binding.motion.fromScale;
+      return {
+        height: binding.motion.from.height / scale,
+        scale,
+        width: binding.motion.from.width / scale,
+        x: binding.motion.from.x,
+        y: binding.motion.from.y,
+      };
+    }
+    return cursorGeometryForItem(item);
+  }
   const destination = cursorBoxForItem(item);
   const scale = interpolate(
     binding.motion.fromScale,
@@ -303,6 +335,26 @@ function writeTransform(
     writes += 1;
   }
   return writes;
+}
+
+function cursorOpacity(binding: CursorBinding): string {
+  if (!binding.motion || binding.motion.style !== "fade") {
+    return "";
+  }
+  const progress = Math.min(1, Math.max(0, binding.motionProgress));
+  if (progress < cursorFadeOutSplit) {
+    return Math.max(0, 1 - progress / cursorFadeOutSplit).toFixed(3);
+  }
+  const t = (progress - cursorFadeOutSplit) / (1 - cursorFadeOutSplit);
+  return Math.min(1, 1 - (1 - t) * (1 - t)).toFixed(3);
+}
+
+function writeOpacity(binding: CursorBinding, opacity: string): void {
+  if (binding.lastOpacity === opacity) {
+    return;
+  }
+  binding.lastOpacity = opacity;
+  binding.host.style.opacity = opacity;
 }
 
 function writeStringAttribute(

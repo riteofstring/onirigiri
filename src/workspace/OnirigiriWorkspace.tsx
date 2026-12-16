@@ -915,12 +915,17 @@ function workspaceFrameMotionOptions(
   const camera = resolveCameraMotion(cameraMotion);
   const requested =
     typeof focusHighlight === "object" ? focusHighlight.motion : undefined;
+  const highlightStyle =
+    typeof focusHighlight === "object" && focusHighlight.style === "fade"
+      ? "fade"
+      : "glide";
   return {
     camera,
     highlight:
       requested === undefined || requested === "camera"
         ? defaultFocusHighlightMotion
         : validMotionCurve(requested, defaultCameraMotion.overview),
+    highlightStyle,
   };
 }
 

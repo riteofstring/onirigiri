@@ -28,8 +28,10 @@ export interface OnirigiriCameraMotion {
   zoom?: OnirigiriMotionCurve;
 }
 export type OnirigiriFocusHighlightMotion = "camera" | OnirigiriMotionCurve;
+export type OnirigiriFocusHighlightStyle = "glide" | "fade";
 export interface OnirigiriFocusHighlightOptions {
   motion?: OnirigiriFocusHighlightMotion;
+  style?: OnirigiriFocusHighlightStyle;
 }
 export type WorkspaceGridAxes = "horizontal" | "spatial";
 
