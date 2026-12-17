@@ -10,10 +10,10 @@ import type {
 } from "../types.js";
 
 const cursorFadeMotionCurve: OnirigiriMotionCurve = {
-  durationMs: 100,
+  durationMs: 190,
   easing: (progress) => progress,
 };
-const cursorFadeOutSplit = 0.4;
+const cursorFadeOutSplit = 0.35;
 
 interface CursorBox {
   height: number;
@@ -348,10 +348,12 @@ function cursorOpacity(binding: CursorBinding): string {
   }
   const progress = Math.min(1, Math.max(0, binding.motionProgress));
   if (progress < cursorFadeOutSplit) {
-    return Math.max(0, 1 - progress / cursorFadeOutSplit).toFixed(3);
+    const u = progress / cursorFadeOutSplit;
+    return Math.max(0, (1 - u) * (1 - u)).toFixed(3);
   }
   const t = (progress - cursorFadeOutSplit) / (1 - cursorFadeOutSplit);
-  return Math.min(1, 1 - (1 - t) * (1 - t)).toFixed(3);
+  const inv = 1 - t;
+  return Math.min(1, 1 - inv * inv * inv).toFixed(3);
 }
 
 function writeOpacity(binding: CursorBinding, opacity: string): void {
