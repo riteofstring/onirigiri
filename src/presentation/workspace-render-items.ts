@@ -471,8 +471,11 @@ function screenWorkspaceRenderItems(
     moving,
     viewport,
     true,
-    snapshot.presentationMode === "overview" ? overviewItems : normalItems,
-    transitionVisible,
+    {
+      settledItems:
+        snapshot.presentationMode === "overview" ? overviewItems : normalItems,
+      transitionVisible,
+    },
   );
 }
 
@@ -796,14 +799,29 @@ function collectVisiblePaneIds(
   return visible;
 }
 
+interface RuntimeStateOverrides {
+  settledItems?: readonly PaneRenderItem[];
+  transitionVisible?: ReadonlySet<string>;
+}
+
+function resolveRuntimeState(
+  visible: boolean,
+  moving: boolean,
+  paused: boolean,
+): PaneRenderItem["runtimeState"] {
+  if (!visible) return "hidden";
+  return moving || paused ? "frozen" : "live";
+}
+
 function applyRuntimeState(
   items: PaneRenderItem[],
   moving: boolean,
   viewport: Rect,
   paused: boolean,
-  settledItems?: readonly PaneRenderItem[],
-  transitionVisible?: ReadonlySet<string>,
+  overrides?: RuntimeStateOverrides,
 ): PaneRenderItem[] {
+  const settledItems = overrides?.settledItems;
+  const transitionVisible = overrides?.transitionVisible;
   const settledVisible =
     settledItems &&
     new Set(
@@ -820,11 +838,7 @@ function applyRuntimeState(
       ? settledVisible.has(item.paneId)
       : visible;
     item.preload = moving && visible ? true : undefined;
-    item.runtimeState = !visible
-      ? "hidden"
-      : moving || paused
-        ? "frozen"
-        : "live";
+    item.runtimeState = resolveRuntimeState(visible, moving, paused);
   }
   return items;
 }

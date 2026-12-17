@@ -130,15 +130,13 @@ export class WorkspaceGridCursorPresentation {
     style: OnirigiriFocusHighlightStyle = "glide",
   ): boolean {
     const binding = this.binding;
-    const from = binding ? displayedCursorBox(binding) : null;
+    if (!binding) {
+      return false;
+    }
+    const from = displayedCursorBox(binding);
     const to = cursorBoxForItem(item);
-    if (!binding || !from || sameCursorBox(from, to)) {
-      if (binding) {
-        binding.motion = null;
-        binding.motionHint?.cancel();
-        binding.motionHint = null;
-        writeOpacity(binding, "");
-      }
+    if (!from || sameCursorBox(from, to)) {
+      clearCursorMotion(binding);
       return false;
     }
     binding.motion = {
@@ -190,6 +188,13 @@ export class WorkspaceGridCursorPresentation {
       writeOpacity(this.binding, "");
     }
   }
+}
+
+function clearCursorMotion(binding: CursorBinding): void {
+  binding.motion = null;
+  binding.motionHint?.cancel();
+  binding.motionHint = null;
+  writeOpacity(binding, "");
 }
 
 function createCursorBinding(host: HTMLElement): CursorBinding {
