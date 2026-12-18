@@ -141,4 +141,41 @@ describe("same-cell horizontal splits (splitAxis: 'horizontal')", () => {
     expect(store.moveFocus("right")).toBe(true);
     expect(store.getSnapshot().focusedPaneId).toBe("next");
   });
+
+  it("keeps the centered camera target steady when moving across side-by-side panes in the same cell", () => {
+    const { scene } = createWorkspaceScene({
+      columnGap: 12,
+      defaultColumnWidth: { unit: "px", value: 800 },
+      padding: 0,
+      panes: [
+        { paneId: "left", surfaceKind: "thread", title: "Left", columnId: "col-0", planeIndex: 0, slotIndex: 0 },
+        { paneId: "right", surfaceKind: "thread", title: "Right", columnId: "col-0", planeIndex: 0, slotIndex: 0 },
+      ],
+      rowGap: 12,
+    });
+    scene.columns[0]!.splitTree = {
+      kind: "split",
+      axis: "horizontal",
+      weight: 1,
+      children: [
+        { kind: "pane", paneId: "left", weight: 1 },
+        { kind: "pane", paneId: "right", weight: 1 },
+      ],
+    };
+
+    const engine = new OnirigiriLayoutEngine(scene);
+    const viewport = { x: 0, y: 0, width: 1600, height: 900 };
+    const leftTarget = engine.gridCameraTarget(
+      { column: 0, row: 0, split: 0 },
+      viewport,
+      "center",
+    );
+    const rightTarget = engine.gridCameraTarget(
+      { column: 0, row: 0, split: 1 },
+      viewport,
+      "center",
+    );
+    expect(rightTarget.horizontalAnchorOffset).toBe(leftTarget.horizontalAnchorOffset);
+    expect(rightTarget.verticalAnchorOffset).toBe(leftTarget.verticalAnchorOffset);
+  });
 });

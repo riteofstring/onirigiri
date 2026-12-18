@@ -648,12 +648,18 @@ export class WorkspaceLikeLayoutEngine
       }
     }
     const scrollColumn = normalizedCursor.column;
+    const columnLeft =
+      inlinePadding + scrollOffsetForGridColumn(scrollColumn, columnGeometry);
+    const columnWidth = columnGeometry.gridWidthForColumn(scrollColumn);
     const horizontalAnchorOffset =
       focusAnchor === "center"
-        ? box.x +
-          box.width / 2 -
-          viewport.width / 2 -
-          scrollOffsetForGridColumn(scrollColumn, columnGeometry)
+        ? Math.min(
+            Math.max(
+              columnLeft + columnWidth / 2 - viewport.width / 2,
+              box.x + box.width - viewport.width,
+            ),
+            box.x,
+          ) - scrollOffsetForGridColumn(scrollColumn, columnGeometry)
         : 0;
     const verticalAnchorOffset =
       focusAnchor !== "center" && this.compactLayout
@@ -753,9 +759,14 @@ export class WorkspaceLikeLayoutEngine
     if (splits < 2 || box.height >= viewportHeight) {
       return own;
     }
-    const first = splitBox(0);
-    const last = splitBox(splits - 1);
-    const centered = (first.y + last.y + last.height) / 2 - viewportHeight / 2;
+    let minY = Number.POSITIVE_INFINITY;
+    let maxBottom = Number.NEGATIVE_INFINITY;
+    for (let index = 0; index < splits; index += 1) {
+      const entry = splitBox(index);
+      minY = Math.min(minY, entry.y);
+      maxBottom = Math.max(maxBottom, entry.y + entry.height);
+    }
+    const centered = (minY + maxBottom) / 2 - viewportHeight / 2;
     return Math.min(
       Math.max(centered, box.y + box.height - viewportHeight),
       box.y,
