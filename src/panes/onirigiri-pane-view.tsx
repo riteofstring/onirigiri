@@ -537,7 +537,9 @@ function PaneColumnResizeHandle({
         }
         store.resetPaneColumnWidth(pane.paneId);
       }}
-      onKeyDown={(event) => handleColumnResizeKeyDown(event, item, edge, store)}
+      onKeyDown={(event) =>
+        handleColumnResizeKeyDown(event, item, edge, isSplitDivider, store)
+      }
       onPointerDown={(event) => beginResize(event, item, edge)}
       style={columnResizeSlot.style}
       type="button"
@@ -589,7 +591,11 @@ function PaneRowResizeHandle(
         resetPaneRowResize(store, pane.paneId, split);
       }}
       onKeyDown={(event) =>
-        handleRowResizeKeyDown(event, { edge, item, rowHeight, split }, store)
+        handleRowResizeKeyDown(
+          event,
+          { edge, isTreeSplitDivider, item, rowHeight, split },
+          store,
+        )
       }
       onPointerDown={(event) =>
         beginResize(event, item, edge, neighbourItem ?? undefined)
@@ -657,15 +663,43 @@ function resetPaneRowResize(
   );
 }
 
+function resizeSplitTreeFromKeyboard(
+  store: WorkspaceLayoutStore,
+  paneId: PaneId,
+  edge: "left" | "right" | "top" | "bottom",
+  direction: -1 | 1,
+  step: number,
+): void {
+  const scene = store.toScene();
+  const column = scene.columns.find((candidate) =>
+    candidate.cells.some((cell) => cell.paneId === paneId),
+  );
+  const tree = column ? effectiveSplitTree(column) : null;
+  const divider = tree ? findSplitTreeDivider(tree, paneId, edge) : null;
+  if (!divider) return;
+  const pairWeight = Math.max(0.2, divider.first.weight + divider.second.weight);
+  const deltaWeight = (direction * step * pairWeight) / 400;
+  const firstWeight = Math.min(
+    pairWeight - 0.1,
+    Math.max(0.1, divider.first.weight + deltaWeight),
+  );
+  store.resizeSplitTree(paneId, edge, firstWeight, pairWeight - firstWeight);
+}
+
 function handleColumnResizeKeyDown(
   event: KeyboardEvent<HTMLButtonElement>,
   item: PaneRenderItem,
   edge: "left" | "right",
+  isSplitDivider: boolean,
   store: WorkspaceLayoutStore,
 ): void {
   if (event.key === "Enter" || event.key === " ") {
     event.preventDefault();
     event.stopPropagation();
+    if (isSplitDivider) {
+      store.resizeSplitTree(item.paneId, edge, 1, 1);
+      return;
+    }
     store.resetPaneColumnWidth(item.paneId);
     return;
   }
@@ -676,6 +710,16 @@ function handleColumnResizeKeyDown(
   }
   event.preventDefault();
   event.stopPropagation();
+  if (isSplitDivider) {
+    resizeSplitTreeFromKeyboard(
+      store,
+      item.paneId,
+      edge,
+      direction,
+      keyboardResizeStep(event),
+    );
+    return;
+  }
   const growth =
     (edge === "left" ? -direction : direction) * keyboardResizeStep(event);
   store.resizePaneColumn(
@@ -687,6 +731,7 @@ function handleColumnResizeKeyDown(
 
 interface PaneRowResizeTarget {
   edge: "bottom" | "top";
+  isTreeSplitDivider: boolean;
   item: PaneRenderItem;
   rowHeight: number;
   split: PaneSplitItems | null;
@@ -694,12 +739,16 @@ interface PaneRowResizeTarget {
 
 function handleRowResizeKeyDown(
   event: KeyboardEvent<HTMLButtonElement>,
-  { edge, item, rowHeight, split }: PaneRowResizeTarget,
+  { edge, isTreeSplitDivider, item, rowHeight, split }: PaneRowResizeTarget,
   store: WorkspaceLayoutStore,
 ): void {
   if (["Enter", " "].includes(event.key)) {
     event.preventDefault();
     event.stopPropagation();
+    if (isTreeSplitDivider) {
+      store.resizeSplitTree(item.paneId, edge, 1, 1);
+      return;
+    }
     resetPaneRowResize(store, item.paneId, split);
     return;
   }
@@ -710,6 +759,16 @@ function handleRowResizeKeyDown(
   }
   event.preventDefault();
   event.stopPropagation();
+  if (isTreeSplitDivider) {
+    resizeSplitTreeFromKeyboard(
+      store,
+      item.paneId,
+      edge,
+      direction,
+      keyboardResizeStep(event),
+    );
+    return;
+  }
   const delta = direction * keyboardResizeStep(event);
   if (!split) {
     if (
