@@ -170,6 +170,19 @@ export interface WorkspacePane {
 
 export type ColumnSplitAxis = "vertical" | "horizontal";
 
+export type WorkspaceSplitNode =
+  | {
+      readonly kind: "pane";
+      readonly paneId: PaneId;
+      readonly weight: number;
+    }
+  | {
+      readonly kind: "split";
+      readonly axis: ColumnSplitAxis;
+      readonly weight: number;
+      readonly children: readonly WorkspaceSplitNode[];
+    };
+
 export interface WorkspaceColumn {
   widthOverride?: boolean;
   cells: WorkspaceCell[];
@@ -180,6 +193,7 @@ export interface WorkspaceColumn {
   previousProportionWidth?: number;
   slotIndex?: number;
   splitAxis?: ColumnSplitAxis;
+  splitTree?: WorkspaceSplitNode;
   widthSpec: ColumnWidthSpec;
 }
 

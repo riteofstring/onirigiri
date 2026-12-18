@@ -2,13 +2,13 @@ import { columnSlotIndex } from "./column-slots.js";
 import { WorkspaceLayoutEngineBase } from "./layout-engine-base.js";
 import {
   clamp,
-  columnSplitAxis,
+  effectiveSplitTree,
   gridColumnRangeAt,
   gridRowRangeAt,
   isHorizontalDirection,
+  layoutSplitTree,
   paneCellsForColumn,
   paneHeightsForColumn,
-  paneWidthsForHorizontalSplit,
   type ColumnGeometry,
   type GridRowGeometry,
   type PaneDirection,
@@ -804,13 +804,10 @@ export class WorkspaceLikeLayoutEngine
       };
     }
     const cells = paneCellsForColumn(column, this.paneById);
-    const horizontal =
-      columnSplitAxis(column) === "horizontal" && cells.length > 1;
+    const tree = effectiveSplitTree(column);
     const cell = cells[cursor.split];
     const paneId = cell?.paneId ?? null;
-    if (horizontal) {
-      const widths = paneWidthsForHorizontalSplit(cells, width, scene.columnGap);
-      const paneWidth = widths[cursor.split] ?? width;
+    if (tree && cells.length > 1 && paneId) {
       const cellHeight = Math.max(
         42,
         ...cells.map(
@@ -827,24 +824,25 @@ export class WorkspaceLikeLayoutEngine
             )[0] ?? logicalRowHeight,
         ),
       );
-      const splitOffsetX = cells
-        .slice(0, cursor.split)
-        .reduce(
-          (offset, _cell, index) =>
-            offset + (widths[index] ?? 0) + scene.columnGap,
-          0,
-        );
-      return {
-        columnId: column.columnId,
-        cursor,
-        height: cellHeight,
-        kind: paneId ? "occupied" : cell?.reserved ? "reserved" : "empty",
-        paneId,
-        structural: true,
-        width: paneWidth,
-        x: x + splitOffsetX,
-        y,
-      };
+      const rect = layoutSplitTree(
+        tree,
+        { x: 0, y: 0, width, height: cellHeight },
+        scene.columnGap,
+        scene.rowGap,
+      ).get(paneId);
+      if (rect) {
+        return {
+          columnId: column.columnId,
+          cursor,
+          height: rect.height,
+          kind: "occupied",
+          paneId,
+          structural: true,
+          width: rect.width,
+          x: x + rect.x,
+          y: y + rect.y,
+        };
+      }
     }
     const totalGap = scene.rowGap * Math.max(0, cells.length - 1);
     const heights = paneHeightsForColumn(

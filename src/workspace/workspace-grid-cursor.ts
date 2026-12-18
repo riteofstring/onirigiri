@@ -1,7 +1,13 @@
 import { columnSlotIndex } from "../layout/column-slots.js";
+import {
+  effectiveSplitTree,
+  layoutSplitTree,
+} from "../layout/layout-engine-helpers.js";
 import type {
   FocusDirection,
   PaneId,
+  Rect,
+  WorkspaceColumn,
   WorkspaceGridCursor,
   WorkspaceScene,
 } from "../types.js";
@@ -183,16 +189,119 @@ export function workspaceCursorMoveIsWithinRunway({
   return cursorMovesTowardBounds(current, next, expanded);
 }
 
+function splitTreeRects(column: WorkspaceColumn): Map<PaneId, Rect> | null {
+  const tree = effectiveSplitTree(column);
+  if (!tree || column.cells.length < 2) return null;
+  return layoutSplitTree(tree, { x: 0, y: 0, width: 1000, height: 1000 }, 0, 0);
+}
+
+function nextSplitInTree(
+  column: WorkspaceColumn,
+  currentSplit: number,
+  direction: FocusDirection,
+): number | null {
+  const rects = splitTreeRects(column);
+  if (!rects) return null;
+  const currentId = column.cells[currentSplit]?.paneId;
+  const source = currentId ? rects.get(currentId) : undefined;
+  if (!source) return null;
+
+  const horizontal = direction === "left" || direction === "right";
+  const srcCenterX = source.x + source.width / 2;
+  const srcCenterY = source.y + source.height / 2;
+  const eps = 0.5;
+  let bestIndex: number | null = null;
+  let bestPrimary = Number.POSITIVE_INFINITY;
+  let bestSecondary = Number.POSITIVE_INFINITY;
+
+  for (const [index, cell] of column.cells.entries()) {
+    if (index === currentSplit || !cell.paneId) continue;
+    const target = rects.get(cell.paneId);
+    if (!target) continue;
+
+    let primary: number;
+    let overlap: number;
+    let secondary: number;
+    if (horizontal) {
+      primary =
+        direction === "right"
+          ? target.x - (source.x + source.width)
+          : source.x - (target.x + target.width);
+      overlap =
+        Math.min(source.y + source.height, target.y + target.height) -
+        Math.max(source.y, target.y);
+      secondary = Math.abs(target.y + target.height / 2 - srcCenterY);
+    } else {
+      primary =
+        direction === "down"
+          ? target.y - (source.y + source.height)
+          : source.y - (target.y + target.height);
+      overlap =
+        Math.min(source.x + source.width, target.x + target.width) -
+        Math.max(source.x, target.x);
+      secondary = Math.abs(target.x + target.width / 2 - srcCenterX);
+    }
+    if (primary < -eps || overlap <= eps) continue;
+    const snappedPrimary = Math.max(0, primary);
+    if (
+      snappedPrimary < bestPrimary - eps ||
+      (Math.abs(snappedPrimary - bestPrimary) <= eps && secondary < bestSecondary)
+    ) {
+      bestPrimary = snappedPrimary;
+      bestSecondary = secondary;
+      bestIndex = index;
+    }
+  }
+  return bestIndex;
+}
+
+export function entrySplitForColumn(
+  column: WorkspaceColumn,
+  direction: FocusDirection,
+): number {
+  const rects = splitTreeRects(column);
+  if (!rects) {
+    return direction === "up" ? Math.max(0, column.cells.length - 1) : 0;
+  }
+  let bestIndex = 0;
+  let bestPrimary = Number.POSITIVE_INFINITY;
+  let bestSecondary = Number.POSITIVE_INFINITY;
+  for (const [index, cell] of column.cells.entries()) {
+    if (!cell.paneId) continue;
+    const rect = rects.get(cell.paneId);
+    if (!rect) continue;
+    const primary =
+      direction === "right"
+        ? rect.x
+        : direction === "left"
+          ? 1000 - (rect.x + rect.width)
+          : direction === "down"
+            ? rect.y
+            : 1000 - (rect.y + rect.height);
+    const secondary =
+      direction === "left" || direction === "right" ? rect.y : rect.x;
+    if (
+      primary < bestPrimary - 0.5 ||
+      (Math.abs(primary - bestPrimary) <= 0.5 && secondary < bestSecondary)
+    ) {
+      bestPrimary = primary;
+      bestSecondary = secondary;
+      bestIndex = index;
+    }
+  }
+  return bestIndex;
+}
+
 function nextHorizontalGridCursor(
   current: WorkspaceGridCursor,
   direction: FocusDirection,
   scene: WorkspaceScene,
 ): WorkspaceGridCursor | null {
   const currentColumn = workspaceColumnAtGridCursor(scene, current);
-  if (currentColumn?.splitAxis === "horizontal") {
-    const split = current.split + directionDelta(direction);
-    if (split >= 0 && split < currentColumn.cells.length) {
-      return { ...current, split };
+  if (currentColumn) {
+    const inside = nextSplitInTree(currentColumn, current.split, direction);
+    if (inside !== null) {
+      return { ...current, split: inside };
     }
   }
   const column = adjacentGridCoordinate(
@@ -206,9 +315,11 @@ function nextHorizontalGridCursor(
     split: 0,
   });
   const nextSplit =
-    targetColumn?.splitAxis === "horizontal" || currentColumn?.splitAxis === "horizontal"
+    targetColumn && effectiveSplitTree(targetColumn)
       ? 0
-      : current.split;
+      : currentColumn && effectiveSplitTree(currentColumn)
+        ? 0
+        : current.split;
   return normalizeWorkspaceGridCursor(scene, {
     ...current,
     column,
@@ -222,10 +333,17 @@ function nextVerticalGridCursor(
   scene: WorkspaceScene,
 ): WorkspaceGridCursor | null {
   const currentColumn = workspaceColumnAtGridCursor(scene, current);
-  if (currentColumn && currentColumn.splitAxis !== "horizontal") {
-    const split = current.split + directionDelta(direction);
-    if (split >= 0 && split < currentColumn.cells.length) {
-      return { ...current, split };
+  if (currentColumn) {
+    if (effectiveSplitTree(currentColumn)) {
+      const inside = nextSplitInTree(currentColumn, current.split, direction);
+      if (inside !== null) {
+        return { ...current, split: inside };
+      }
+    } else {
+      const split = current.split + directionDelta(direction);
+      if (split >= 0 && split < currentColumn.cells.length) {
+        return { ...current, split };
+      }
     }
   }
 

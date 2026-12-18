@@ -445,9 +445,17 @@ function clonePane(pane: WorkspacePane): WorkspacePane {
   };
 }
 
+function cloneSplitNode(node: WorkspaceColumn["splitTree"]): WorkspaceColumn["splitTree"] {
+  if (!node) return undefined;
+  return node.kind === "pane"
+    ? { ...node }
+    : { ...node, children: node.children.map((child) => cloneSplitNode(child)!) };
+}
+
 function cloneColumn(column: WorkspaceColumn): WorkspaceColumn {
   return {
     ...column,
+    ...(column.splitTree ? { splitTree: cloneSplitNode(column.splitTree) } : {}),
     cells: column.cells.map(cloneWorkspaceCell),
     idealWidthSpec: cloneWidthSpec(column.idealWidthSpec),
     widthSpec: cloneWidthSpec(column.widthSpec),

@@ -28,6 +28,7 @@ import type {
   WorkspaceScene,
 } from "../types.js";
 import {
+  entrySplitForColumn,
   nextWorkspaceGridCursor,
   normalizeWorkspaceGridCursor,
   paneIdAtWorkspaceGridCursor,
@@ -328,16 +329,10 @@ export class WorkspaceLayoutStore extends WorkspaceLayoutCamera {
     ) {
       return false;
     }
-    if (nextCursor.row < current.row) {
+    if (nextCursor.row !== current.row || nextCursor.column !== current.column) {
       const column = workspaceColumnAtGridCursor(scene, nextCursor);
-      if (column?.cells.length && column.splitAxis !== "horizontal") {
-        nextCursor.split = column.cells.length - 1;
-      }
-    }
-    if (nextCursor.column < current.column) {
-      const column = workspaceColumnAtGridCursor(scene, nextCursor);
-      if (column?.cells.length && column.splitAxis === "horizontal") {
-        nextCursor.split = column.cells.length - 1;
+      if (column?.cells.length && (nextCursor.row < current.row || column.splitTree || column.splitAxis === "horizontal")) {
+        nextCursor.split = entrySplitForColumn(column, direction);
       }
     }
     this.setCursor(nextCursor, scene);

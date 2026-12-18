@@ -6,10 +6,12 @@ import type {
   PaneId,
   PaneRenderItem,
   PaneSizingConfiguration,
+  Rect,
   ReservedCellRenderItem,
   WorkspaceColumn,
   WorkspacePane,
   WorkspaceScene,
+  WorkspaceSplitNode,
 } from "../types.js";
 import {
   constrainPaneDimension,
@@ -439,6 +441,61 @@ export function columnSplitAxis(
   return column.splitAxis === "horizontal" ? "horizontal" : "vertical";
 }
 
+export function effectiveSplitTree(
+  column: Pick<WorkspaceColumn, "cells" | "splitAxis" | "splitTree">,
+): WorkspaceSplitNode | null {
+  if (column.splitTree) return column.splitTree;
+  if (column.splitAxis === "horizontal" && column.cells.length > 1) {
+    const children: WorkspaceSplitNode[] = [];
+    for (const cell of column.cells) {
+      if (cell.paneId !== null) {
+        children.push({ kind: "pane", paneId: cell.paneId, weight: cell.weight });
+      }
+    }
+    if (children.length > 1) {
+      return { kind: "split", axis: "horizontal", weight: 1, children };
+    }
+  }
+  return null;
+}
+
+export function layoutSplitTree(
+  node: WorkspaceSplitNode,
+  rect: Rect,
+  columnGap: number,
+  rowGap: number,
+  out = new Map<PaneId, Rect>(),
+): Map<PaneId, Rect> {
+  if (node.kind === "pane") {
+    out.set(node.paneId, rect);
+    return out;
+  }
+  const { children, axis } = node;
+  if (children.length === 0) return out;
+  if (children.length === 1) {
+    return layoutSplitTree(children[0]!, rect, columnGap, rowGap, out);
+  }
+  const gap = axis === "horizontal" ? columnGap : rowGap;
+  const totalGap = gap * (children.length - 1);
+  const totalSize = axis === "horizontal" ? rect.width : rect.height;
+  const usable = Math.max(children.length, totalSize - totalGap);
+  const weights = children.map((child) =>
+    Number.isFinite(child.weight) && child.weight > 0 ? child.weight : 1,
+  );
+  const totalWeight = weights.reduce((sum, w) => sum + w, 0) || children.length;
+  let cursor = axis === "horizontal" ? rect.x : rect.y;
+  for (const [index, child] of children.entries()) {
+    const span = Math.max(1, (usable * weights[index]!) / totalWeight);
+    const childRect: Rect =
+      axis === "horizontal"
+        ? { x: cursor, y: rect.y, width: span, height: rect.height }
+        : { x: rect.x, y: cursor, width: rect.width, height: span };
+    layoutSplitTree(child, childRect, columnGap, rowGap, out);
+    cursor += span + gap;
+  }
+  return out;
+}
+
 export function paneWidthsForHorizontalSplit(
   cells: readonly { weight: number }[],
   columnWidth: number,
@@ -492,54 +549,82 @@ export function pushColumnItems({
   yOffset?: number;
 }) {
   const cells = paneCellsForColumn(column, paneById);
-  const horizontal = columnSplitAxis(column) === "horizontal" && cells.length > 1;
-  const totalGap = horizontal ? 0 : scene.rowGap * Math.max(0, cells.length - 1);
-  const widths = horizontal
-    ? paneWidthsForHorizontalSplit(cells, columnWidth, scene.columnGap)
-    : null;
-  const heights = horizontal
-    ? [
-        Math.max(
-          minimumPaneRenderHeightPx,
-          ...cells.map(
-            (cell) =>
-              paneHeightsForColumn([cell], availableHeight, 0, {
-                fullSizePanes,
-                maximizedPaneId,
-                sizing: { configuration: scene, columnWidth },
-              })[0] ?? minimumPaneRenderHeightPx,
-          ),
-        ),
-      ]
-    : paneHeightsForColumn(cells, availableHeight, totalGap, {
-        fullSizePanes,
-        maximizedPaneId,
-        sizing: { configuration: scene, columnWidth },
+  const tree = effectiveSplitTree(column);
+  if (tree && cells.length > 1) {
+    const cellHeight = Math.max(
+      minimumPaneRenderHeightPx,
+      ...cells.map(
+        (cell) =>
+          paneHeightsForColumn([cell], availableHeight, 0, {
+            fullSizePanes,
+            maximizedPaneId,
+            sizing: { configuration: scene, columnWidth },
+          })[0] ?? minimumPaneRenderHeightPx,
+      ),
+    );
+    const rects = layoutSplitTree(
+      tree,
+      { x: 0, y: 0, width: columnWidth, height: cellHeight },
+      scene.columnGap,
+      scene.rowGap,
+    );
+    const originY = yOffset + scene.padding * scale;
+    for (const cell of cells) {
+      const pane = cell.pane;
+      if (!pane) continue;
+      const rect = rects.get(pane.paneId);
+      if (!rect) continue;
+      const maximized = pane.paneId === maximizedPaneId;
+      const focused = pane.paneId === focusedPaneId;
+      push({
+        focused,
+        height: rect.height,
+        maximized,
+        moving,
+        opacity: 1,
+        paneId: pane.paneId,
+        planeIndex: column.planeIndex,
+        presentationMode,
+        resizing: false,
+        runtimeState: "live",
+        scale,
+        surfaceId: pane.surfaceId,
+        surfaceKind: pane.surfaceKind,
+        settledVisible: false,
+        visible: true,
+        width: rect.width,
+        x: x + rect.x * scale,
+        y: originY + rect.y * scale,
+        z: focused ? 2 : 1,
       });
-  let itemX = x;
+    }
+    return;
+  }
+  const totalGap = scene.rowGap * Math.max(0, cells.length - 1);
+  const heights = paneHeightsForColumn(cells, availableHeight, totalGap, {
+    fullSizePanes,
+    maximizedPaneId,
+    sizing: { configuration: scene, columnWidth },
+  });
   let y = yOffset + scene.padding * scale;
 
   for (const [index, cell] of cells.entries()) {
     const pane = cell.pane;
-    const width = widths ? (widths[index] ?? columnWidth) : columnWidth;
-    const height = horizontal
-      ? (heights[0] ?? minimumPaneRenderHeightPx)
-      : (heights[index] ?? minimumPaneRenderHeightPx);
+    const height = heights[index] ?? minimumPaneRenderHeightPx;
     if (!pane) {
       pushReservedCellItem({
         cell,
         column,
-        columnWidth: width,
+        columnWidth,
         height,
         presentationMode,
         pushReservedCell,
         rowIndex: index,
         scale,
-        x: itemX,
+        x,
         y,
       });
-      if (horizontal) itemX += (width + scene.columnGap) * scale;
-      else y += (height + scene.rowGap) * scale;
+      y += (height + scene.rowGap) * scale;
       continue;
     }
     const maximized = pane.paneId === maximizedPaneId;
@@ -560,13 +645,12 @@ export function pushColumnItems({
       surfaceKind: pane.surfaceKind,
       settledVisible: false,
       visible: true,
-      width,
-      x: itemX,
+      width: columnWidth,
+      x,
       y,
       z: focused ? 2 : 1,
     });
-    if (horizontal) itemX += (width + scene.columnGap) * scale;
-    else y += (height + scene.rowGap) * scale;
+    y += (height + scene.rowGap) * scale;
   }
 }
 
@@ -676,7 +760,7 @@ function columnContentHeightForLayout({
         columnWidth: sizing.widthForColumn(column),
       }
     : undefined;
-  if (columnSplitAxis(column) === "horizontal" && cells.length > 1) {
+  if (effectiveSplitTree(column) && cells.length > 1) {
     return Math.max(
       minimumPaneRenderHeightPx,
       ...cells.map(
