@@ -59,6 +59,7 @@ export class PanePresentationEngine {
   private lastViewportHeight = Number.NaN;
   private lastViewportWidth = Number.NaN;
   private paneRearrangementElapsedMs = paneRearrangementDurationMs;
+  private focusedColumnId: string | null = null;
   private workspaceHost: HTMLElement | null = null;
 
   bindWorkspace(host: HTMLElement | null): void {
@@ -84,6 +85,9 @@ export class PanePresentationEngine {
     this.bindings.set(paneId, binding);
     const item = initialItem ?? this.itemByPaneId.get(paneId);
     if (item) {
+      if (item.focused) {
+        this.focusedColumnId = host.dataset.onirigiriColumnId ?? null;
+      }
       const counts = emptyWriteCounts();
       preparePendingPaneRearrangement({
         binding,
@@ -93,7 +97,10 @@ export class PanePresentationEngine {
         pendingPaneRearrangements: this.pendingPaneRearrangements,
         progress: this.paneRearrangementProgress(),
       });
-      applyPaneHost(binding, item, counts, { compactLayout });
+      applyPaneHost(binding, item, counts, {
+        compactLayout,
+        focusedColumnId: this.focusedColumnId,
+      });
     }
     return () => {
       const binding = this.bindings.get(paneId);
@@ -149,7 +156,13 @@ export class PanePresentationEngine {
     ) {
       return counts;
     }
-    applyPaneHost(binding, item, counts, { compactLayout });
+    if (item.focused) {
+      this.focusedColumnId = binding.host.dataset.onirigiriColumnId ?? null;
+    }
+    applyPaneHost(binding, item, counts, {
+      compactLayout,
+      focusedColumnId: this.focusedColumnId,
+    });
     return counts;
   }
 
@@ -190,8 +203,14 @@ export class PanePresentationEngine {
     viewport: Rect,
   ): PanePresentationWriteCounts {
     const counts = emptyWriteCounts();
+    this.focusedColumnId =
+      (snapshot.focusedPaneId
+        ? this.bindings.get(snapshot.focusedPaneId)?.host.dataset
+            .onirigiriColumnId
+        : null) ?? null;
     const presentationContext = {
       compactLayout,
+      focusedColumnId: this.focusedColumnId,
     };
     this.itemByPaneId.clear();
     for (const item of items) {
@@ -494,7 +513,7 @@ function applyPaneHost(
   const geometry = presentedPaneGeometry(binding, item);
   counts.boxWrites += writeBox(binding, geometry);
   const writes = applyPaneHostAttributes(binding, item);
-  applyPaneHostInteractionState(binding, item, context.compactLayout, writes);
+  applyPaneHostInteractionState(binding, item, context, writes);
   if (writes.runtimeStateWrites > 0) {
     syncContentLifecycle(binding.host, item);
   }
@@ -560,7 +579,7 @@ function applyPaneHostAttributes(
 function applyPaneHostInteractionState(
   binding: PaneHostBinding,
   item: PaneRenderItem,
-  compactLayout: boolean,
+  context: PaneHostPresentationContext,
   writes: PaneHostAttributeWrites,
 ): void {
   const { host } = binding;
@@ -568,7 +587,10 @@ function applyPaneHostInteractionState(
   if (writes.visibleWrites > 0) {
     host.style.pointerEvents = item.visible ? "" : "none";
   }
-  const inert = paneHostIsInert(item, compactLayout);
+  const inFocusedColumn =
+    context.focusedColumnId !== null &&
+    host.dataset.onirigiriColumnId === context.focusedColumnId;
+  const inert = paneHostIsInert(item, context.compactLayout, inFocusedColumn);
   if (binding.lastInert !== inert) {
     binding.lastInert = inert;
     host.toggleAttribute("inert", inert);
@@ -580,10 +602,14 @@ function applyPaneHostInteractionState(
 function paneHostIsInert(
   item: PaneRenderItem,
   compactLayout: boolean,
+  inFocusedColumn: boolean,
 ): boolean {
   return (
     !item.visible ||
-    (compactLayout && item.presentationMode === "normal" && !item.focused)
+    (compactLayout &&
+      item.presentationMode === "normal" &&
+      !item.focused &&
+      !inFocusedColumn)
   );
 }
 
@@ -612,6 +638,7 @@ function applyPaneHostVisualState(
 
 interface PaneHostPresentationContext {
   compactLayout: boolean;
+  focusedColumnId: string | null;
 }
 
 interface PaneHostAttributeWrites {

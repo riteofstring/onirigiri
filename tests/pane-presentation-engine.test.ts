@@ -660,6 +660,61 @@ describe("PanePresentationEngine", () => {
     expect(host.inert).toBe(true);
     unregister();
   });
+
+  it("keeps sibling split panes in the focused column non-inert in compact layout while keeping other columns inert", () => {
+    const presentation = new PanePresentationEngine();
+    const leftHost = document.createElement("section");
+    leftHost.dataset.onirigiriColumnId = "col-0";
+    const rightHost = document.createElement("section");
+    rightHost.dataset.onirigiriColumnId = "col-0";
+    const neighborHost = document.createElement("section");
+    neighborHost.dataset.onirigiriColumnId = "col-1";
+
+    presentation.registerPaneHost("left", leftHost);
+    presentation.registerPaneHost("right", rightHost);
+    presentation.registerPaneHost("neighbor", neighborHost);
+
+    const baseItem = {
+      height: 800,
+      maximized: false,
+      moving: false,
+      opacity: 1,
+      planeIndex: 0,
+      presentationMode: "normal" as const,
+      resizing: false,
+      runtimeState: "live" as const,
+      scale: 1,
+      settledVisible: true,
+      surfaceId: "s",
+      surfaceKind: "thread",
+      visible: true,
+      width: 500,
+      x: 0,
+      y: 0,
+      z: 1,
+    };
+    const items = [
+      { ...baseItem, paneId: "left", focused: false, x: 0 },
+      { ...baseItem, paneId: "right", focused: true, x: 512, z: 2 },
+      { ...baseItem, paneId: "neighbor", focused: false, x: 1024 },
+    ];
+    presentation.apply(
+      items,
+      {
+        focusedPaneId: "right",
+        maximizedPaneId: null,
+        presentationMode: "normal",
+        overviewProgress: 0,
+        overviewTransitioning: false,
+      } as never,
+      true,
+      { x: 0, y: 0, width: 1024, height: 800 },
+    );
+
+    expect(rightHost.hasAttribute("inert")).toBe(false);
+    expect(leftHost.hasAttribute("inert")).toBe(false);
+    expect(neighborHost.hasAttribute("inert")).toBe(true);
+  });
 });
 
 interface PaneVisualBox {

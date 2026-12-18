@@ -573,6 +573,57 @@ export function updateSplitTreeDividerWeights(
   return { ...node, children };
 }
 
+export function swapSplitTreeLeaves(
+  node: WorkspaceSplitNode,
+  firstPaneId: PaneId,
+  secondPaneId: PaneId,
+): WorkspaceSplitNode {
+  if (node.kind === "pane") {
+    if (node.paneId === firstPaneId) return { ...node, paneId: secondPaneId };
+    if (node.paneId === secondPaneId) return { ...node, paneId: firstPaneId };
+    return node;
+  }
+  return {
+    ...node,
+    children: node.children.map((child) =>
+      swapSplitTreeLeaves(child, firstPaneId, secondPaneId),
+    ),
+  };
+}
+
+export function replaceSplitTreeLeaf(
+  node: WorkspaceSplitNode,
+  fromPaneId: PaneId,
+  toPaneId: PaneId,
+): WorkspaceSplitNode {
+  if (node.kind === "pane") {
+    return node.paneId === fromPaneId ? { ...node, paneId: toPaneId } : node;
+  }
+  return {
+    ...node,
+    children: node.children.map((child) =>
+      replaceSplitTreeLeaf(child, fromPaneId, toPaneId),
+    ),
+  };
+}
+
+export function removeSplitTreeLeaf(
+  node: WorkspaceSplitNode,
+  paneId: PaneId,
+): WorkspaceSplitNode | null {
+  if (node.kind === "pane") {
+    return node.paneId === paneId ? null : node;
+  }
+  const children = node.children
+    .map((child) => removeSplitTreeLeaf(child, paneId))
+    .filter((child): child is WorkspaceSplitNode => child !== null);
+  if (children.length === 0) return null;
+  if (children.length === 1) {
+    return { ...children[0]!, weight: node.weight };
+  }
+  return { ...node, children };
+}
+
 export function layoutSplitTree(
   node: WorkspaceSplitNode,
   rect: Rect,

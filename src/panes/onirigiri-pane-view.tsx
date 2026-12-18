@@ -24,6 +24,10 @@ import type { PanePictures } from "../pictures/pane-pictures.js";
 import { minimumPaneHeightPx } from "./pane-resize-geometry.js";
 import { PaneDefaultsContext } from "./pane-content-layout.js";
 import { paneCellSizingForPane } from "../layout/pane-cell-sizing.js";
+import {
+  effectiveSplitTree,
+  findSplitTreeDivider,
+} from "../layout/layout-engine-helpers.js";
 import { resolvePaneDefaults } from "../layout/pane-defaults.js";
 import type { PaneResizeStart } from "../input/pane-resize-interactions.js";
 import {
@@ -430,33 +434,53 @@ const PaneResizeHandles = memo(
     ...props
   }: PaneResizeHandleProps & Pick<OnirigiriPaneViewProps, "compactLayout">) {
     const configuration = useContext(PaneDefaultsContext);
-    const hidden =
+    const baseHidden =
       !props.item.visible ||
-      paneResizeHandlesUnavailable(props.item, compactLayout) ||
+      props.item.presentationMode !== "normal" ||
       (props.item.moving && !props.item.focused);
+    const outerHidden =
+      baseHidden || compactLayout || props.item.maximized;
+    const scene = props.store.toScene();
+    const column = scene.columns.find(
+      (candidate) => candidate.columnId === props.pane.columnId,
+    );
+    const splitTree = column ? effectiveSplitTree(column) : null;
     const edges = new Set(
       resolvePaneDefaults(props.pane, configuration).resizeEdges ??
         defaultPaneResizeEdges,
     );
     return paneResizeHandleOrder
       .filter((edge) => edges.has(edge))
-      .map((edge) =>
-        edge === "left" || edge === "right" ? (
-          <PaneColumnResizeHandle
-            {...props}
-            edge={edge}
-            hidden={hidden}
-            key={edge}
-          />
-        ) : (
+      .map((edge) => {
+        const treeSplitDivider =
+          splitTree !== null &&
+          findSplitTreeDivider(splitTree, props.pane.paneId, edge) !== null;
+        if (edge === "left" || edge === "right") {
+          return (
+            <PaneColumnResizeHandle
+              {...props}
+              edge={edge}
+              hidden={treeSplitDivider ? baseHidden : outerHidden}
+              isSplitDivider={treeSplitDivider}
+              key={edge}
+            />
+          );
+        }
+        const isSplitDivider =
+          treeSplitDivider ||
+          (edge === "bottom"
+            ? props.adjacentItem !== null
+            : props.aboveItem !== null);
+        return (
           <PaneRowResizeHandle
             {...props}
             edge={edge}
-            hidden={hidden}
+            hidden={isSplitDivider ? baseHidden : outerHidden}
+            isTreeSplitDivider={treeSplitDivider}
             key={edge}
           />
-        ),
-      );
+        );
+      });
   },
   (previous, next) => {
     if (previous.item.visible || next.item.visible) return false;
@@ -471,21 +495,19 @@ const PaneResizeHandles = memo(
   },
 );
 
-function paneResizeHandlesUnavailable(
-  item: PaneRenderItem,
-  compactLayout: boolean,
-): boolean {
-  return compactLayout || item.presentationMode !== "normal" || item.maximized;
-}
-
 function PaneColumnResizeHandle({
   beginResize,
   edge,
   hidden,
+  isSplitDivider,
   item,
   pane,
   store,
-}: PaneResizeHandleProps & { edge: "left" | "right"; hidden: boolean }) {
+}: PaneResizeHandleProps & {
+  edge: "left" | "right";
+  hidden: boolean;
+  isSplitDivider: boolean;
+}) {
   const columnResizeSlot = resolveOnirigiriSlotProps(
     useOnirigiriStyling(),
     "pane-resize-column",
@@ -505,9 +527,14 @@ function PaneColumnResizeHandle({
       data-onirigiri-pane-control="true"
       data-onirigiri-slot="pane-resize-column"
       data-resize-edge={edge}
+      data-resize-kind={isSplitDivider ? "split" : "column"}
       hidden={hidden}
       onDoubleClick={(event) => {
         event.stopPropagation();
+        if (isSplitDivider) {
+          store.resizeSplitTree(pane.paneId, edge, 1, 1);
+          return;
+        }
         store.resetPaneColumnWidth(pane.paneId);
       }}
       onKeyDown={(event) => handleColumnResizeKeyDown(event, item, edge, store)}
@@ -519,9 +546,22 @@ function PaneColumnResizeHandle({
 }
 
 function PaneRowResizeHandle(
-  props: PaneResizeHandleProps & { edge: "bottom" | "top"; hidden: boolean },
+  props: PaneResizeHandleProps & {
+    edge: "bottom" | "top";
+    hidden: boolean;
+    isTreeSplitDivider: boolean;
+  },
 ) {
-  const { beginResize, edge, hidden, item, pane, rowHeight, store } = props;
+  const {
+    beginResize,
+    edge,
+    hidden,
+    isTreeSplitDivider,
+    item,
+    pane,
+    rowHeight,
+    store,
+  } = props;
   const rowResizeSlot = resolveOnirigiriSlotProps(
     useOnirigiriStyling(),
     "pane-resize-row",
@@ -538,10 +578,14 @@ function PaneRowResizeHandle(
       data-onirigiri-pane-control="true"
       data-onirigiri-slot="pane-resize-row"
       data-resize-edge={edge}
-      data-resize-kind={split ? "split" : "row"}
+      data-resize-kind={split || isTreeSplitDivider ? "split" : "row"}
       hidden={hidden}
       onDoubleClick={(event) => {
         event.stopPropagation();
+        if (isTreeSplitDivider) {
+          store.resizeSplitTree(pane.paneId, edge, 1, 1);
+          return;
+        }
         resetPaneRowResize(store, pane.paneId, split);
       }}
       onKeyDown={(event) =>

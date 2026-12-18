@@ -55,6 +55,13 @@ export function beginPaneResize({
   activeResizes.add(store);
   store.beginLayoutMutationGroup();
   const layoutRevision = store.getSnapshot().layoutRevision;
+  const sourceColumn = scene.columns.find((column) =>
+    column.cells.some((cell) => cell.paneId === item.paneId),
+  );
+  const sourceTree = sourceColumn ? effectiveSplitTree(sourceColumn) : null;
+  const isSplitTreeDivider =
+    sourceTree !== null &&
+    findSplitTreeDivider(sourceTree, item.paneId, edge) !== null;
   const resize = paneResizeMoveHandler({
     adjacentItem,
     edge,
@@ -81,6 +88,7 @@ export function beginPaneResize({
     if (
       (edge === "top" || edge === "bottom") &&
       !adjacentItem &&
+      !isSplitTreeDivider &&
       store.getSnapshot().layoutRevision !== layoutRevision
     ) {
       store.reanchorResizedRow(item.paneId);

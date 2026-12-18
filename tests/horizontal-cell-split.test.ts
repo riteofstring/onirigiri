@@ -239,4 +239,58 @@ describe("same-cell horizontal splits (splitAxis: 'horizontal')", () => {
     expect(store.getSnapshot().focusedPaneId).toBe("col1Left");
     expect(store.getSnapshot().targetScrollColumn).toBe(0);
   });
+
+  it("swaps splitTree leaves when rearranging panes inside a split cell", () => {
+    const { scene } = createWorkspaceScene({
+      columnGap: 12,
+      defaultColumnWidth: { unit: "px", value: 1000 },
+      padding: 0,
+      panes: [
+        { paneId: "left", surfaceKind: "thread", title: "Left", columnId: "col-0", planeIndex: 0, slotIndex: 0 },
+        { paneId: "rightTop", surfaceKind: "thread", title: "Right Top", columnId: "col-0", planeIndex: 0, slotIndex: 0 },
+        { paneId: "rightBottom", surfaceKind: "thread", title: "Right Bottom", columnId: "col-0", planeIndex: 0, slotIndex: 0 },
+      ],
+      rowGap: 12,
+    });
+    scene.columns[0]!.splitAxis = "horizontal";
+    scene.columns[0]!.splitTree = {
+      kind: "split",
+      axis: "horizontal",
+      weight: 1,
+      children: [
+        { kind: "pane", paneId: "left", weight: 1 },
+        {
+          kind: "split",
+          axis: "vertical",
+          weight: 1,
+          children: [
+            { kind: "pane", paneId: "rightTop", weight: 1 },
+            { kind: "pane", paneId: "rightBottom", weight: 1 },
+          ],
+        },
+      ],
+    };
+
+    const engine = new OnirigiriLayoutEngine(scene);
+    const viewport = { x: 0, y: 0, width: 1200, height: 800 };
+    const before = new Map(
+      engine.resolvePaneWorldBoxes(viewport).map((box) => [box.paneId, box]),
+    );
+    expect(before.get("left")!.x).toBeLessThan(before.get("rightTop")!.x);
+    expect(before.get("rightTop")!.y).toBeLessThan(before.get("rightBottom")!.y);
+
+    // Swap rightTop down with rightBottom
+    expect(engine.movePane("rightTop", "down")).toBe(true);
+    const afterVertical = new Map(
+      engine.resolvePaneWorldBoxes(viewport).map((box) => [box.paneId, box]),
+    );
+    expect(afterVertical.get("rightBottom")!.y).toBeLessThan(afterVertical.get("rightTop")!.y);
+
+    // Swap left right with rightBottom (now top-right)
+    expect(engine.movePane("left", "right")).toBe(true);
+    const afterHorizontal = new Map(
+      engine.resolvePaneWorldBoxes(viewport).map((box) => [box.paneId, box]),
+    );
+    expect(afterHorizontal.get("rightBottom")!.x).toBeLessThan(afterHorizontal.get("left")!.x);
+  });
 });

@@ -9,6 +9,9 @@ import {
   layoutSplitTree,
   paneCellsForColumn,
   paneHeightsForColumn,
+  removeSplitTreeLeaf,
+  replaceSplitTreeLeaf,
+  swapSplitTreeLeaves,
   type ColumnGeometry,
   type GridRowGeometry,
   type PaneDirection,
@@ -193,6 +196,30 @@ export class WorkspaceLikeLayoutEngine
     if (targetPaneId) {
       currentSourceCell.paneId = targetPaneId;
       targetCell.paneId = paneId;
+      if (currentSourceColumn === targetColumn) {
+        if (currentSourceColumn.splitTree) {
+          currentSourceColumn.splitTree = swapSplitTreeLeaves(
+            currentSourceColumn.splitTree,
+            paneId,
+            targetPaneId,
+          );
+        }
+      } else {
+        if (currentSourceColumn.splitTree) {
+          currentSourceColumn.splitTree = replaceSplitTreeLeaf(
+            currentSourceColumn.splitTree,
+            paneId,
+            targetPaneId,
+          );
+        }
+        if (targetColumn.splitTree) {
+          targetColumn.splitTree = replaceSplitTreeLeaf(
+            targetColumn.splitTree,
+            targetPaneId,
+            paneId,
+          );
+        }
+      }
       this.movePaneStateToColumn(paneId, targetColumn.columnId);
       this.movePaneStateToColumn(targetPaneId, currentSourceColumn.columnId);
       return true;
@@ -200,6 +227,15 @@ export class WorkspaceLikeLayoutEngine
 
     currentSourceCell.paneId = null;
     currentSourceCell.reserved = false;
+    if (currentSourceColumn.splitTree) {
+      const pruned = removeSplitTreeLeaf(currentSourceColumn.splitTree, paneId);
+      if (pruned && pruned.kind === "split") {
+        currentSourceColumn.splitTree = pruned;
+      } else {
+        delete currentSourceColumn.splitTree;
+        delete currentSourceColumn.splitAxis;
+      }
+    }
     targetCell.paneId = paneId;
     targetCell.reserved = false;
     this.movePaneStateToColumn(paneId, targetColumn.columnId);

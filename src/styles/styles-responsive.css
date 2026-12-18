@@ -54,7 +54,7 @@
   }
 
   .onirigiri-workspace[data-compact-layout="true"][data-presentation-mode="normal"]
-    .onirigiri-pane__resize {
+    .onirigiri-pane__resize:not([data-resize-kind="split"]) {
     display: none;
   }
 
