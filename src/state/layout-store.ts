@@ -693,21 +693,40 @@ export class WorkspaceLayoutStore extends WorkspaceLayoutCamera {
     layout: OnirigiriLayout,
     options: OnirigiriRestoreLayoutOptions = {},
   ): void {
+    const previous = this.getSnapshot();
     const restored = restoredWorkspaceScene(this.toScene(), layout);
-    const maximizedPaneId = this.getSnapshot().maximizedPaneId;
+    const maximizedPaneId = previous.maximizedPaneId;
     this.engine.restoreScene(restored.scene);
     this.scene = restored.scene;
     this.activeLayoutMutationId = null;
     this.focusRevealSuppressed = false;
     this.clearPaneRearrangementSource();
     if (options.keepPresentation) {
-      const cameraWasMoving = workspaceNavigationIsMoving(this.getSnapshot());
+      const cameraWasMoving = workspaceNavigationIsMoving(previous);
+      const nextMaximized =
+        maximizedPaneId && restored.scene.paneById.has(maximizedPaneId)
+          ? maximizedPaneId
+          : null;
       this.state.current.setState({
-        maximizedPaneId:
-          maximizedPaneId && restored.scene.paneById.has(maximizedPaneId)
-            ? maximizedPaneId
-            : null,
+        maximizedPaneId: nextMaximized,
       });
+      const normalizedCursor = normalizeWorkspaceGridCursor(
+        restored.scene,
+        restored.cursor,
+      );
+      if (
+        this.overviewCamera.mode === "normal" &&
+        !cameraWasMoving &&
+        nextMaximized === null &&
+        maximizedPaneId === null &&
+        normalizedCursor.column === previous.cursor.column &&
+        normalizedCursor.row === previous.cursor.row
+      ) {
+        this.state.current.setState({ cursor: normalizedCursor });
+        this.initialCursorCameraPending = false;
+        this.notify(true, "restore");
+        return;
+      }
       this.setCursor(restored.cursor);
       if (this.overviewCamera.mode !== "normal") {
         this.retargetOverviewFollowCamera();

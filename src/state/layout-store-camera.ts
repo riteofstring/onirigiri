@@ -1,3 +1,4 @@
+import { effectiveSplitTree } from "../layout/layout-engine-helpers.js";
 import type { WorkspaceLikeLayoutEngine } from "../layout/layout-engine.js";
 import { WorkspaceOverviewCamera } from "../layout/overview-camera.js";
 import type {
@@ -52,6 +53,7 @@ export abstract class WorkspaceLayoutCamera {
   private focusCamera: WorkspaceFocusCamera = "always";
   private focusPlacement: WorkspaceFocusPlacement = "anchor";
   private verticalFocus = false;
+  private sameCellFocus = false;
 
   protected readonly cameraMotion = new WorkspaceCameraMotion();
 
@@ -412,16 +414,25 @@ export abstract class WorkspaceLayoutCamera {
     scene: WorkspaceScene = this.toScene(),
   ): void {
     const previous = this.getSnapshot().cursor;
-    if (!workspaceGridCursorsEqual(previous, cursor)) {
-      this.verticalFocus = previous.column === cursor.column;
+    const normalized = normalizeWorkspaceGridCursor(scene, cursor);
+    if (!workspaceGridCursorsEqual(previous, normalized)) {
+      this.verticalFocus = previous.column === normalized.column;
+      const column = workspaceColumnAtGridCursor(scene, normalized);
+      this.sameCellFocus =
+        previous.column === normalized.column &&
+        previous.row === normalized.row &&
+        Boolean(column && effectiveSplitTree(column));
+    } else {
+      this.sameCellFocus = false;
     }
     this.state.current.setState({
-      cursor: normalizeWorkspaceGridCursor(scene, cursor),
+      cursor: normalized,
     });
     this.initialCursorCameraPending = false;
     this.focusRevealSuppressed = false;
     this.paneRearrangement.clearWithoutNotify();
     this.retargetCameraForCursor();
+    this.sameCellFocus = false;
   }
 
   protected setCursorForPane(paneId: PaneId): void {
@@ -553,7 +564,9 @@ export abstract class WorkspaceLayoutCamera {
     const state = this.getSnapshot();
     const useReveal =
       anchor === undefined &&
-      (this.focusCamera === "if-needed" || this.focusPlacement === "nearest");
+      (this.sameCellFocus ||
+        this.focusCamera === "if-needed" ||
+        this.focusPlacement === "nearest");
     return this.engine.gridCameraTarget(
       state.cursor,
       this.lastViewport,
@@ -562,7 +575,7 @@ export abstract class WorkspaceLayoutCamera {
       useReveal
         ? {
             current: state,
-            camera: this.focusCamera,
+            camera: this.sameCellFocus ? "if-needed" : this.focusCamera,
             placement: this.focusPlacement,
             vertical: this.verticalFocus,
           }

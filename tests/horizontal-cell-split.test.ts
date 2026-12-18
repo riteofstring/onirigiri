@@ -178,4 +178,65 @@ describe("same-cell horizontal splits (splitAxis: 'horizontal')", () => {
     expect(rightTarget.horizontalAnchorOffset).toBe(leftTarget.horizontalAnchorOffset);
     expect(rightTarget.verticalAnchorOffset).toBe(leftTarget.verticalAnchorOffset);
   });
+
+  it("does not snap a non-leftmost column to the left edge when splitting or stepping inside the same cell", () => {
+    const { scene } = createWorkspaceScene({
+      columnGap: 12,
+      defaultColumnWidth: { unit: "px", value: 500 },
+      padding: 0,
+      panes: [
+        { paneId: "col0", surfaceKind: "thread", title: "Col 0", columnId: "col-0", planeIndex: 0, slotIndex: 0 },
+        { paneId: "col1Left", surfaceKind: "thread", title: "Col 1 Left", columnId: "col-1", planeIndex: 0, slotIndex: 1 },
+        { paneId: "col1Right", surfaceKind: "thread", title: "Col 1 Right", columnId: "col-2", planeIndex: 0, slotIndex: 2 },
+      ],
+      rowGap: 12,
+    });
+
+    const engine = new OnirigiriLayoutEngine(scene);
+    const viewport = { x: 0, y: 0, width: 1600, height: 900 };
+    const store = new OnirigiriLayoutStore(engine, scene, { column: 0, row: 0, split: 0 });
+    store.setFocusAnchor("top-left");
+    store.setFocusCamera("if-needed", "nearest");
+    store.ensureFocusedColumnVisible(viewport);
+    // Move to col 1 while scrollColumn stays at 0 (col 1 is visible at x=512..1012)
+    expect(store.moveFocus("right")).toBe(true);
+    expect(store.getSnapshot().scrollColumn).toBe(0);
+
+    // Now switch to "always" + "anchor" (left-edge) and split col 1 via restoreLayout(keepPresentation)
+    store.setFocusCamera("always", "anchor");
+    const splitLayout = serializeWorkspaceLayout(store.toScene(), { column: 1, row: 0, split: 0 });
+    splitLayout.cursor = { column: 1, row: 0, split: 1 };
+    splitLayout.columns = [
+      splitLayout.columns[0]!,
+      {
+        ...splitLayout.columns[1]!,
+        splitAxis: "horizontal",
+        splitTree: {
+          kind: "split",
+          axis: "horizontal",
+          weight: 1,
+          children: [
+            { kind: "pane", paneId: "col1Left", weight: 1 },
+            { kind: "pane", paneId: "col1Right", weight: 1 },
+          ],
+        },
+        cells: [
+          { paneId: "col1Left", reserved: false, weight: 1 },
+          { paneId: "col1Right", reserved: false, weight: 1 },
+        ],
+      },
+    ];
+    splitLayout.panes = splitLayout.panes.map((pane) =>
+      pane.paneId === "col1Right" ? { ...pane, columnId: splitLayout.columns[1]!.columnId } : pane,
+    );
+    store.restoreLayout(splitLayout, { keepPresentation: true });
+    expect(store.getSnapshot().focusedPaneId).toBe("col1Right");
+    expect(store.getSnapshot().scrollColumn).toBe(0);
+    expect(store.getSnapshot().targetScrollColumn).toBe(0);
+
+    // Stepping left/right inside col 1 also keeps scrollColumn at 0
+    expect(store.moveFocus("left")).toBe(true);
+    expect(store.getSnapshot().focusedPaneId).toBe("col1Left");
+    expect(store.getSnapshot().targetScrollColumn).toBe(0);
+  });
 });
