@@ -1,4 +1,5 @@
 import type {
+  ColumnSplitAxis,
   ColumnWidthSpec,
   LayoutFrameInput,
   PaneCellSizing,
@@ -432,6 +433,28 @@ export function scrollOffsetForGridRow(
   return lowerOffset + (upperOffset - lowerOffset) * progress;
 }
 
+export function columnSplitAxis(
+  column: Pick<WorkspaceColumn, "splitAxis">,
+): ColumnSplitAxis {
+  return column.splitAxis === "horizontal" ? "horizontal" : "vertical";
+}
+
+export function paneWidthsForHorizontalSplit(
+  cells: readonly { weight: number }[],
+  columnWidth: number,
+  columnGap: number,
+): number[] {
+  if (cells.length === 0) return [];
+  if (cells.length === 1) return [Math.max(1, columnWidth)];
+  const totalGap = columnGap * (cells.length - 1);
+  const usable = Math.max(cells.length, columnWidth - totalGap);
+  const weights = cells.map((cell) =>
+    Number.isFinite(cell.weight) && cell.weight > 0 ? cell.weight : 1,
+  );
+  const totalWeight = weights.reduce((sum, weight) => sum + weight, 0) || cells.length;
+  return weights.map((weight) => Math.max(1, (usable * weight) / totalWeight));
+}
+
 export function pushColumnItems({
   availableHeight,
   column,
@@ -463,37 +486,60 @@ export function pushColumnItems({
   scale: number;
   scene: Pick<
     WorkspaceScene,
-    "padding" | "rowGap" | "paneDefaults" | "paneTypeDefaults"
+    "columnGap" | "padding" | "rowGap" | "paneDefaults" | "paneTypeDefaults"
   >;
   x: number;
   yOffset?: number;
 }) {
   const cells = paneCellsForColumn(column, paneById);
-  const totalGap = scene.rowGap * Math.max(0, cells.length - 1);
-  const heights = paneHeightsForColumn(cells, availableHeight, totalGap, {
-    fullSizePanes,
-    maximizedPaneId,
-    sizing: { configuration: scene, columnWidth },
-  });
+  const horizontal = columnSplitAxis(column) === "horizontal" && cells.length > 1;
+  const totalGap = horizontal ? 0 : scene.rowGap * Math.max(0, cells.length - 1);
+  const widths = horizontal
+    ? paneWidthsForHorizontalSplit(cells, columnWidth, scene.columnGap)
+    : null;
+  const heights = horizontal
+    ? [
+        Math.max(
+          minimumPaneRenderHeightPx,
+          ...cells.map(
+            (cell) =>
+              paneHeightsForColumn([cell], availableHeight, 0, {
+                fullSizePanes,
+                maximizedPaneId,
+                sizing: { configuration: scene, columnWidth },
+              })[0] ?? minimumPaneRenderHeightPx,
+          ),
+        ),
+      ]
+    : paneHeightsForColumn(cells, availableHeight, totalGap, {
+        fullSizePanes,
+        maximizedPaneId,
+        sizing: { configuration: scene, columnWidth },
+      });
+  let itemX = x;
   let y = yOffset + scene.padding * scale;
 
   for (const [index, cell] of cells.entries()) {
     const pane = cell.pane;
-    const height = heights[index] ?? minimumPaneRenderHeightPx;
+    const width = widths ? (widths[index] ?? columnWidth) : columnWidth;
+    const height = horizontal
+      ? (heights[0] ?? minimumPaneRenderHeightPx)
+      : (heights[index] ?? minimumPaneRenderHeightPx);
     if (!pane) {
       pushReservedCellItem({
         cell,
         column,
-        columnWidth,
+        columnWidth: width,
         height,
         presentationMode,
         pushReservedCell,
         rowIndex: index,
         scale,
-        x,
+        x: itemX,
         y,
       });
-      y += (height + scene.rowGap) * scale;
+      if (horizontal) itemX += (width + scene.columnGap) * scale;
+      else y += (height + scene.rowGap) * scale;
       continue;
     }
     const maximized = pane.paneId === maximizedPaneId;
@@ -514,12 +560,13 @@ export function pushColumnItems({
       surfaceKind: pane.surfaceKind,
       settledVisible: false,
       visible: true,
-      width: columnWidth,
-      x,
+      width,
+      x: itemX,
       y,
       z: focused ? 2 : 1,
     });
-    y += (height + scene.rowGap) * scale;
+    if (horizontal) itemX += (width + scene.columnGap) * scale;
+    else y += (height + scene.rowGap) * scale;
   }
 }
 
@@ -623,16 +670,30 @@ function columnContentHeightForLayout({
   if (cells.length === 0) {
     return Math.max(1, availableHeight);
   }
+  const columnSizing = sizing
+    ? {
+        configuration: sizing.configuration,
+        columnWidth: sizing.widthForColumn(column),
+      }
+    : undefined;
+  if (columnSplitAxis(column) === "horizontal" && cells.length > 1) {
+    return Math.max(
+      minimumPaneRenderHeightPx,
+      ...cells.map(
+        (cell) =>
+          paneHeightsForColumn([cell], availableHeight, 0, {
+            fullSizePanes,
+            maximizedPaneId,
+            sizing: columnSizing,
+          })[0] ?? minimumPaneRenderHeightPx,
+      ),
+    );
+  }
   const totalGap = rowGap * Math.max(0, cells.length - 1);
   const heights = paneHeightsForColumn(cells, availableHeight, totalGap, {
     fullSizePanes,
     maximizedPaneId,
-    sizing: sizing
-      ? {
-          configuration: sizing.configuration,
-          columnWidth: sizing.widthForColumn(column),
-        }
-      : undefined,
+    sizing: columnSizing,
   });
   return heights.reduce((total, height) => total + height, 0) + totalGap;
 }

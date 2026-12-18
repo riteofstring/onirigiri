@@ -188,13 +188,32 @@ function nextHorizontalGridCursor(
   direction: FocusDirection,
   scene: WorkspaceScene,
 ): WorkspaceGridCursor | null {
+  const currentColumn = workspaceColumnAtGridCursor(scene, current);
+  if (currentColumn?.splitAxis === "horizontal") {
+    const split = current.split + directionDelta(direction);
+    if (split >= 0 && split < currentColumn.cells.length) {
+      return { ...current, split };
+    }
+  }
   const column = adjacentGridCoordinate(
     current.column,
     directionDelta(direction),
   );
-  return column === null
-    ? null
-    : normalizeWorkspaceGridCursor(scene, { ...current, column });
+  if (column === null) return null;
+  const targetColumn = workspaceColumnAtGridCursor(scene, {
+    column,
+    row: current.row,
+    split: 0,
+  });
+  const nextSplit =
+    targetColumn?.splitAxis === "horizontal" || currentColumn?.splitAxis === "horizontal"
+      ? 0
+      : current.split;
+  return normalizeWorkspaceGridCursor(scene, {
+    ...current,
+    column,
+    split: nextSplit,
+  });
 }
 
 function nextVerticalGridCursor(
@@ -202,10 +221,12 @@ function nextVerticalGridCursor(
   direction: FocusDirection,
   scene: WorkspaceScene,
 ): WorkspaceGridCursor | null {
-  const split = current.split + directionDelta(direction);
   const currentColumn = workspaceColumnAtGridCursor(scene, current);
-  if (currentColumn && split >= 0 && split < currentColumn.cells.length) {
-    return { ...current, split };
+  if (currentColumn && currentColumn.splitAxis !== "horizontal") {
+    const split = current.split + directionDelta(direction);
+    if (split >= 0 && split < currentColumn.cells.length) {
+      return { ...current, split };
+    }
   }
 
   if (scene.gridAxes === "horizontal") {

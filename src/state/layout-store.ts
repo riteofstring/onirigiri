@@ -330,7 +330,15 @@ export class WorkspaceLayoutStore extends WorkspaceLayoutCamera {
     }
     if (nextCursor.row < current.row) {
       const column = workspaceColumnAtGridCursor(scene, nextCursor);
-      if (column?.cells.length) nextCursor.split = column.cells.length - 1;
+      if (column?.cells.length && column.splitAxis !== "horizontal") {
+        nextCursor.split = column.cells.length - 1;
+      }
+    }
+    if (nextCursor.column < current.column) {
+      const column = workspaceColumnAtGridCursor(scene, nextCursor);
+      if (column?.cells.length && column.splitAxis === "horizontal") {
+        nextCursor.split = column.cells.length - 1;
+      }
     }
     this.setCursor(nextCursor, scene);
     return true;

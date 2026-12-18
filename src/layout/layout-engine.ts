@@ -2,11 +2,13 @@ import { columnSlotIndex } from "./column-slots.js";
 import { WorkspaceLayoutEngineBase } from "./layout-engine-base.js";
 import {
   clamp,
+  columnSplitAxis,
   gridColumnRangeAt,
   gridRowRangeAt,
   isHorizontalDirection,
   paneCellsForColumn,
   paneHeightsForColumn,
+  paneWidthsForHorizontalSplit,
   type ColumnGeometry,
   type GridRowGeometry,
   type PaneDirection,
@@ -802,6 +804,48 @@ export class WorkspaceLikeLayoutEngine
       };
     }
     const cells = paneCellsForColumn(column, this.paneById);
+    const horizontal =
+      columnSplitAxis(column) === "horizontal" && cells.length > 1;
+    const cell = cells[cursor.split];
+    const paneId = cell?.paneId ?? null;
+    if (horizontal) {
+      const widths = paneWidthsForHorizontalSplit(cells, width, scene.columnGap);
+      const paneWidth = widths[cursor.split] ?? width;
+      const cellHeight = Math.max(
+        42,
+        ...cells.map(
+          (entry) =>
+            paneHeightsForColumn(
+              [entry],
+              this.availablePaneHeight(viewport.height),
+              0,
+              {
+                fullSizePanes: this.compactLayout,
+                maximizedPaneId,
+                sizing: { configuration: scene, columnWidth: width },
+              },
+            )[0] ?? logicalRowHeight,
+        ),
+      );
+      const splitOffsetX = cells
+        .slice(0, cursor.split)
+        .reduce(
+          (offset, _cell, index) =>
+            offset + (widths[index] ?? 0) + scene.columnGap,
+          0,
+        );
+      return {
+        columnId: column.columnId,
+        cursor,
+        height: cellHeight,
+        kind: paneId ? "occupied" : cell?.reserved ? "reserved" : "empty",
+        paneId,
+        structural: true,
+        width: paneWidth,
+        x: x + splitOffsetX,
+        y,
+      };
+    }
     const totalGap = scene.rowGap * Math.max(0, cells.length - 1);
     const heights = paneHeightsForColumn(
       cells,
@@ -813,7 +857,6 @@ export class WorkspaceLikeLayoutEngine
         sizing: { configuration: scene, columnWidth: width },
       },
     );
-    const cell = cells[cursor.split];
     const height = heights[cursor.split] ?? logicalRowHeight;
     const splitOffset = cells
       .slice(0, cursor.split)
@@ -821,7 +864,6 @@ export class WorkspaceLikeLayoutEngine
         (offset, _cell, index) => offset + (heights[index] ?? 0) + scene.rowGap,
         0,
       );
-    const paneId = cell?.paneId ?? null;
     return {
       columnId: column.columnId,
       cursor,

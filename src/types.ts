@@ -168,6 +168,8 @@ export interface WorkspacePane {
   tone: PaneTone;
 }
 
+export type ColumnSplitAxis = "vertical" | "horizontal";
+
 export interface WorkspaceColumn {
   widthOverride?: boolean;
   cells: WorkspaceCell[];
@@ -177,6 +179,7 @@ export interface WorkspaceColumn {
   planeIndex: number;
   previousProportionWidth?: number;
   slotIndex?: number;
+  splitAxis?: ColumnSplitAxis;
   widthSpec: ColumnWidthSpec;
 }
 
