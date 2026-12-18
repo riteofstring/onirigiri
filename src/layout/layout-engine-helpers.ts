@@ -459,6 +459,120 @@ export function effectiveSplitTree(
   return null;
 }
 
+export function splitTreeAxisSpan(
+  node: WorkspaceSplitNode,
+  axis: ColumnSplitAxis,
+): number {
+  if (node.kind === "pane") return 1;
+  if (node.children.length === 0) return 1;
+  const spans = node.children.map((child) => splitTreeAxisSpan(child, axis));
+  return node.axis === axis
+    ? spans.reduce((sum, value) => sum + value, 0)
+    : Math.max(...spans);
+}
+
+function splitTreeContainsPane(
+  node: WorkspaceSplitNode,
+  paneId: PaneId,
+): boolean {
+  if (node.kind === "pane") return node.paneId === paneId;
+  return node.children.some((child) => splitTreeContainsPane(child, paneId));
+}
+
+function splitTreeTouchesEdge(
+  node: WorkspaceSplitNode,
+  paneId: PaneId,
+  edge: "left" | "right" | "top" | "bottom",
+): boolean {
+  if (node.kind === "pane") return node.paneId === paneId;
+  const axis: ColumnSplitAxis =
+    edge === "left" || edge === "right" ? "horizontal" : "vertical";
+  if (node.axis !== axis) {
+    return node.children.some((child) =>
+      splitTreeTouchesEdge(child, paneId, edge),
+    );
+  }
+  const boundary =
+    edge === "left" || edge === "top"
+      ? node.children[0]
+      : node.children[node.children.length - 1];
+  return boundary ? splitTreeTouchesEdge(boundary, paneId, edge) : false;
+}
+
+export interface SplitTreeDividerMatch {
+  readonly axis: ColumnSplitAxis;
+  readonly first: WorkspaceSplitNode;
+  readonly second: WorkspaceSplitNode;
+}
+
+export function findSplitTreeDivider(
+  node: WorkspaceSplitNode,
+  paneId: PaneId,
+  edge: "left" | "right" | "top" | "bottom",
+): SplitTreeDividerMatch | null {
+  if (node.kind === "pane") return null;
+  const childIndex = node.children.findIndex((child) =>
+    splitTreeContainsPane(child, paneId),
+  );
+  if (childIndex === -1) return null;
+  const deeper = findSplitTreeDivider(node.children[childIndex]!, paneId, edge);
+  if (deeper) return deeper;
+  const axis: ColumnSplitAxis =
+    edge === "left" || edge === "right" ? "horizontal" : "vertical";
+  if (node.axis !== axis) return null;
+  const child = node.children[childIndex]!;
+  if (!splitTreeTouchesEdge(child, paneId, edge)) return null;
+  const forward = edge === "right" || edge === "bottom";
+  const neighborIndex = childIndex + (forward ? 1 : -1);
+  const neighbor = node.children[neighborIndex];
+  if (!neighbor) return null;
+  return {
+    axis,
+    first: forward ? child : neighbor,
+    second: forward ? neighbor : child,
+  };
+}
+
+export function updateSplitTreeDividerWeights(
+  node: WorkspaceSplitNode,
+  paneId: PaneId,
+  edge: "left" | "right" | "top" | "bottom",
+  firstWeight: number,
+  secondWeight: number,
+): WorkspaceSplitNode | null {
+  if (node.kind === "pane") return null;
+  const childIndex = node.children.findIndex((child) =>
+    splitTreeContainsPane(child, paneId),
+  );
+  if (childIndex === -1) return null;
+  const deeper = updateSplitTreeDividerWeights(
+    node.children[childIndex]!,
+    paneId,
+    edge,
+    firstWeight,
+    secondWeight,
+  );
+  if (deeper) {
+    const children = [...node.children];
+    children[childIndex] = deeper;
+    return { ...node, children };
+  }
+  const axis: ColumnSplitAxis =
+    edge === "left" || edge === "right" ? "horizontal" : "vertical";
+  if (node.axis !== axis) return null;
+  const child = node.children[childIndex]!;
+  if (!splitTreeTouchesEdge(child, paneId, edge)) return null;
+  const forward = edge === "right" || edge === "bottom";
+  const neighborIndex = childIndex + (forward ? 1 : -1);
+  if (neighborIndex < 0 || neighborIndex >= node.children.length) return null;
+  const firstIndex = forward ? childIndex : neighborIndex;
+  const secondIndex = forward ? neighborIndex : childIndex;
+  const children = [...node.children];
+  children[firstIndex] = { ...children[firstIndex]!, weight: firstWeight };
+  children[secondIndex] = { ...children[secondIndex]!, weight: secondWeight };
+  return { ...node, children };
+}
+
 export function layoutSplitTree(
   node: WorkspaceSplitNode,
   rect: Rect,

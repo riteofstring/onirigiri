@@ -639,6 +639,15 @@ export class WorkspaceLayoutStore extends WorkspaceLayoutCamera {
     this.sizing.resizeColumn(columnId, width);
   }
 
+  resizeSplitTree(
+    paneId: PaneId,
+    edge: "left" | "right" | "top" | "bottom",
+    firstWeight: number,
+    secondWeight: number,
+  ): boolean {
+    return this.sizing.resizeSplitTree(paneId, edge, firstWeight, secondWeight);
+  }
+
   resizePaneSplit(
     upperPaneId: PaneId,
     lowerPaneId: PaneId,

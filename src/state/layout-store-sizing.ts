@@ -46,6 +46,21 @@ export class WorkspaceSizingController {
     this.hooks.notify();
   }
 
+  resizeSplitTree(
+    paneId: PaneId,
+    edge: "left" | "right" | "top" | "bottom",
+    firstWeight: number,
+    secondWeight: number,
+  ): boolean {
+    if (
+      !this.hooks.engine.resizeSplitTree(paneId, edge, firstWeight, secondWeight)
+    ) {
+      return false;
+    }
+    this.hooks.notify();
+    return true;
+  }
+
   resizePaneSplit(
     upperPaneId: PaneId,
     lowerPaneId: PaneId,

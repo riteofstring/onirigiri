@@ -21,11 +21,13 @@ import {
 } from "./layout-engine-geometry.js";
 import {
   clamp,
+  effectiveSplitTree,
   nextNumericSuffix,
   normalizedColumnWidthSpec,
   paneCellsForColumn,
   paneHeightsForColumn,
   type PaneLocation,
+  updateSplitTreeDividerWeights,
 } from "./layout-engine-helpers.js";
 import {
   normalizedPaneHeightPx,
@@ -587,6 +589,30 @@ export abstract class WorkspaceLayoutEngineBase extends WorkspaceLayoutGeometry 
         weight: cell.weight,
       };
     });
+    this.invalidateGeometryCache();
+    return true;
+  }
+
+  resizeSplitTree(
+    paneId: PaneId,
+    edge: "left" | "right" | "top" | "bottom",
+    firstWeight: number,
+    secondWeight: number,
+  ): boolean {
+    const location = this.locationForPane(paneId);
+    const column = location ? this.columns[location.columnIndex] : undefined;
+    if (!column) return false;
+    const tree = effectiveSplitTree(column);
+    if (!tree) return false;
+    const updated = updateSplitTreeDividerWeights(
+      tree,
+      paneId,
+      edge,
+      normalizedPaneWeight(firstWeight),
+      normalizedPaneWeight(secondWeight),
+    );
+    if (!updated) return false;
+    column.splitTree = updated;
     this.invalidateGeometryCache();
     return true;
   }
