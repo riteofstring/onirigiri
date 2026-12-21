@@ -876,6 +876,31 @@ describe("2D layout engine plane operations", () => {
     },
   );
 
+  it("supports per-axis focusCamera (if-needed on X, always on Y)", () => {
+    const { engine, store } = storeFor([
+      paneDefinition({ columnId: "r0c0", columnWidth: 300, heightPx: 200, paneId: "r0c0", planeIndex: 0, slotIndex: 0 }),
+      paneDefinition({ columnId: "r0c1", columnWidth: 300, heightPx: 200, paneId: "r0c1", planeIndex: 0, slotIndex: 1 }),
+      paneDefinition({ columnId: "r1c1", columnWidth: 300, heightPx: 200, paneId: "r1c1", planeIndex: 1, slotIndex: 1 }),
+    ]);
+    const viewport = { height: 800, width: 1200, x: 0, y: 0 };
+    store.setFocusCamera({ x: "if-needed", y: "always" }, "anchor");
+    store.ensureFocusedPaneVisible(viewport);
+    const initial = renderFocusedPane(engine, store, viewport);
+    const r0c1Before = renderStoreItems(engine, store, viewport).find((item) => item.paneId === "r0c1")!;
+    store.focusPane("r0c1");
+    store.snapAnimationsToTarget();
+    const onR0c1 = renderFocusedPane(engine, store, viewport);
+    // Horizontal move to visible pane keeps X stationary
+    expect(onR0c1.x).toBe(r0c1Before.x);
+    expect(onR0c1.y).toBe(initial.y);
+    // Vertical move to visible row still centers Y while keeping X stationary
+    store.focusPane("r1c1");
+    store.snapAnimationsToTarget();
+    const onR1c1 = renderFocusedPane(engine, store, viewport);
+    expect(onR1c1.x).toBe(r0c1Before.x);
+    expect(onR1c1.y).toBe(initial.y);
+  });
+
   it("reveals a clipped split vertically without shifting the column", () => {
     const { engine, store } = storeFor(
       ["first", "upper", "lower"].map((paneId) =>

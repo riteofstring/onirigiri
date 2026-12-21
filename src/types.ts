@@ -6,7 +6,13 @@ export type SurfaceKind = string;
 export type PaneTone = "cyan" | "green" | "orange" | "pink" | "slate";
 
 export type WorkspacePresentationMode = "normal" | "overview";
-export type WorkspaceFocusCamera = "always" | "if-needed";
+export type WorkspaceFocusCameraAxis = "always" | "if-needed";
+export type WorkspaceFocusCamera =
+  | WorkspaceFocusCameraAxis
+  | {
+      readonly x: WorkspaceFocusCameraAxis;
+      readonly y: WorkspaceFocusCameraAxis;
+    };
 export type WorkspaceFocusPlacement = "anchor" | "nearest";
 export type WorkspaceFocusAnchor = "start" | "center" | "top-left";
 export type WorkspaceDirectionControlMode =

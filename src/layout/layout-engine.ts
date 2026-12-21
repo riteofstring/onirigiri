@@ -671,18 +671,6 @@ export class WorkspaceLikeLayoutEngine
       rowGeometry,
       viewport,
     });
-    if (reveal) {
-      const target = focusRevealTarget(
-        reveal,
-        box,
-        focusBounds(reveal, viewport, inlinePadding, this.scenePadding()),
-        columnGeometry,
-        rowGeometry,
-      );
-      if (target) {
-        return target;
-      }
-    }
     const scrollColumn = normalizedCursor.column;
     const columnLeft =
       inlinePadding + scrollOffsetForGridColumn(scrollColumn, columnGeometry);
@@ -719,12 +707,23 @@ export class WorkspaceLikeLayoutEngine
                 viewport,
               }),
             );
-    return {
+    const anchorTarget: WorkspaceGridCameraTarget = {
       horizontalAnchorOffset,
       scrollColumn,
       scrollRow: normalizedCursor.row,
       verticalAnchorOffset,
     };
+    if (reveal) {
+      return focusRevealTarget(
+        reveal,
+        box,
+        focusBounds(reveal, viewport, inlinePadding, this.scenePadding()),
+        columnGeometry,
+        rowGeometry,
+        anchorTarget,
+      );
+    }
+    return anchorTarget;
   }
 
   renamePane(paneId: PaneId, title: string): boolean {
@@ -1012,7 +1011,8 @@ function focusRevealTarget(
   bounds: ReturnType<typeof focusBounds>,
   columns: ColumnGeometry,
   rows: GridRowGeometry,
-): WorkspaceGridCameraTarget | null {
+  anchorTarget: WorkspaceGridCameraTarget,
+): WorkspaceGridCameraTarget {
   const x =
     box.x -
     scrollOffsetForGridColumn(current.scrollColumn, columns) -
@@ -1028,19 +1028,51 @@ function focusRevealTarget(
     x < left - focusRevealTolerancePx || x > right + focusRevealTolerancePx;
   const clippedY =
     y < top - focusRevealTolerancePx || y > bottom + focusRevealTolerancePx;
-  const visible = !clippedX && !clippedY;
-  if (visible && camera === "if-needed") {
+  const cameraX = typeof camera === "string" ? camera : camera.x;
+  const cameraY = typeof camera === "string" ? camera : camera.y;
+  const keepX = !clippedX && cameraX === "if-needed";
+  const keepY = !clippedY && cameraY === "if-needed";
+  if (keepX && keepY) {
     return current;
   }
-  if (placement === "anchor") {
-    return null;
-  }
-  return nearestCameraTarget(current, box, {
-    x: visible ? !vertical : clippedX,
-    y: visible ? vertical : clippedY,
+  const nearest = nearestCameraTarget(current, box, {
+    x: !keepX && (clippedX || (cameraX === "always" && !vertical)),
+    y: !keepY && (clippedY || (cameraY === "always" && vertical)),
     left: nearestEdge(x, left, right),
     top: nearestEdge(y, top, bottom),
   });
+  const resolveX = keepX
+    ? {
+        scrollColumn: current.scrollColumn,
+        horizontalAnchorOffset: current.horizontalAnchorOffset,
+      }
+    : placement === "anchor"
+      ? {
+          scrollColumn: anchorTarget.scrollColumn,
+          horizontalAnchorOffset: anchorTarget.horizontalAnchorOffset,
+        }
+      : {
+          scrollColumn: nearest.scrollColumn,
+          horizontalAnchorOffset: nearest.horizontalAnchorOffset,
+        };
+  const resolveY = keepY
+    ? {
+        scrollRow: current.scrollRow,
+        verticalAnchorOffset: current.verticalAnchorOffset,
+      }
+    : placement === "anchor"
+      ? {
+          scrollRow: anchorTarget.scrollRow,
+          verticalAnchorOffset: anchorTarget.verticalAnchorOffset,
+        }
+      : {
+          scrollRow: nearest.scrollRow,
+          verticalAnchorOffset: nearest.verticalAnchorOffset,
+        };
+  return {
+    ...resolveX,
+    ...resolveY,
+  };
 }
 
 function nearestCameraTarget(

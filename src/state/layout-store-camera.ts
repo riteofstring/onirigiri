@@ -562,10 +562,14 @@ export abstract class WorkspaceLayoutCamera {
 
   protected cursorCameraTarget(anchor?: WorkspaceFocusAnchor) {
     const state = this.getSnapshot();
+    const hasIfNeeded =
+      typeof this.focusCamera === "string"
+        ? this.focusCamera === "if-needed"
+        : this.focusCamera.x === "if-needed" || this.focusCamera.y === "if-needed";
     const useReveal =
       anchor === undefined &&
       (this.sameCellFocus ||
-        this.focusCamera === "if-needed" ||
+        hasIfNeeded ||
         this.focusPlacement === "nearest");
     return this.engine.gridCameraTarget(
       state.cursor,
