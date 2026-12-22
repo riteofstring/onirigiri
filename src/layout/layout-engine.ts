@@ -988,13 +988,19 @@ export class WorkspaceLikeLayoutEngine
 }
 
 function focusBounds(
-  { placement }: FocusReveal,
+  { camera, placement }: FocusReveal,
   viewport: Rect,
   inlinePadding: number,
   blockPadding: number,
 ) {
-  const left = placement === "nearest" ? inlinePadding : 0;
-  const top = placement === "nearest" ? blockPadding : 0;
+  const nearestX =
+    placement === "nearest" ||
+    (typeof camera !== "string" && camera.x === "if-needed");
+  const nearestY =
+    placement === "nearest" ||
+    (typeof camera !== "string" && camera.y === "if-needed");
+  const left = nearestX ? inlinePadding : 0;
+  const top = nearestY ? blockPadding : 0;
   return {
     left,
     top,
@@ -1041,12 +1047,18 @@ function focusRevealTarget(
     left: nearestEdge(x, left, right),
     top: nearestEdge(y, top, bottom),
   });
+  const useNearestX =
+    placement === "nearest" ||
+    (typeof camera !== "string" && camera.x === "if-needed");
+  const useNearestY =
+    placement === "nearest" ||
+    (typeof camera !== "string" && camera.y === "if-needed");
   const resolveX = keepX
     ? {
         scrollColumn: current.scrollColumn,
         horizontalAnchorOffset: current.horizontalAnchorOffset,
       }
-    : placement === "anchor"
+    : !useNearestX
       ? {
           scrollColumn: anchorTarget.scrollColumn,
           horizontalAnchorOffset: anchorTarget.horizontalAnchorOffset,
@@ -1060,7 +1072,7 @@ function focusRevealTarget(
         scrollRow: current.scrollRow,
         verticalAnchorOffset: current.verticalAnchorOffset,
       }
-    : placement === "anchor"
+    : !useNearestY
       ? {
           scrollRow: anchorTarget.scrollRow,
           verticalAnchorOffset: anchorTarget.verticalAnchorOffset,

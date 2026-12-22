@@ -880,6 +880,9 @@ describe("2D layout engine plane operations", () => {
     const { engine, store } = storeFor([
       paneDefinition({ columnId: "r0c0", columnWidth: 300, heightPx: 200, paneId: "r0c0", planeIndex: 0, slotIndex: 0 }),
       paneDefinition({ columnId: "r0c1", columnWidth: 300, heightPx: 200, paneId: "r0c1", planeIndex: 0, slotIndex: 1 }),
+      paneDefinition({ columnId: "r0c2", columnWidth: 300, heightPx: 200, paneId: "r0c2", planeIndex: 0, slotIndex: 2 }),
+      paneDefinition({ columnId: "r0c3", columnWidth: 300, heightPx: 200, paneId: "r0c3", planeIndex: 0, slotIndex: 3 }),
+      paneDefinition({ columnId: "r0c4", columnWidth: 300, heightPx: 200, paneId: "r0c4", planeIndex: 0, slotIndex: 4 }),
       paneDefinition({ columnId: "r1c1", columnWidth: 300, heightPx: 200, paneId: "r1c1", planeIndex: 1, slotIndex: 1 }),
     ]);
     const viewport = { height: 800, width: 1200, x: 0, y: 0 };
@@ -899,6 +902,16 @@ describe("2D layout engine plane operations", () => {
     const onR1c1 = renderFocusedPane(engine, store, viewport);
     expect(onR1c1.x).toBe(r0c1Before.x);
     expect(onR1c1.y).toBe(initial.y);
+    // Horizontal move past right edge keeps focus leading at the right edge instead of snapping back to anchor
+    store.focusPane("r0c4");
+    store.snapAnimationsToTarget();
+    const onR0c4 = renderFocusedPane(engine, store, viewport);
+    expect(onR0c4.x).toBe(890);
+    // Moving back left past left edge keeps focus leading at the left edge
+    store.focusPane("r0c0");
+    store.snapAnimationsToTarget();
+    const onR0c0 = renderFocusedPane(engine, store, viewport);
+    expect(onR0c0.x).toBe(10);
   });
 
   it("reveals a clipped split vertically without shifting the column", () => {
