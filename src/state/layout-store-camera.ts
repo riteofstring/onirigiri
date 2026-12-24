@@ -286,6 +286,7 @@ export abstract class WorkspaceLayoutCamera {
   }
 
   snapScrollToTarget(): void {
+    this.cameraMotion.reset();
     this.state.current.setState({
       scrollColumn: this.getSnapshot().targetScrollColumn,
       horizontalAnchorOffset: this.getSnapshot().targetHorizontalAnchorOffset,

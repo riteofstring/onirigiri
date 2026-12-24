@@ -725,7 +725,6 @@ export class WorkspaceLayoutStore extends WorkspaceLayoutCamera {
       );
       if (
         this.overviewCamera.mode === "normal" &&
-        !cameraWasMoving &&
         nextMaximized === null &&
         maximizedPaneId === null &&
         normalizedCursor.column === previous.cursor.column &&
