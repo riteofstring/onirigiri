@@ -2,6 +2,7 @@ import type { WorkspaceLayoutStore } from "../state/layout-store.js";
 import type { PaneId, Rect, WorkspacePresentationMode } from "../types.js";
 
 interface PaneFocusTarget {
+  element: HTMLElement;
   paneId: PaneId;
   reveal: boolean;
 }
@@ -33,9 +34,36 @@ function paneFocusTargetFromEvent(
     '[data-onirigiri-pane-titlebar="true"]',
   );
   return {
+    element: pane,
     paneId,
     reveal: titlebar?.closest<HTMLElement>("[data-onirigiri-pane-id]") === pane,
   };
+}
+
+function isPaneClippedInWorkspace(
+  pane: HTMLElement,
+  workspace: HTMLElement,
+): boolean {
+  const stage =
+    workspace.querySelector<HTMLElement>('[data-onirigiri-slot="stage"]') ??
+    workspace;
+  const stageRect = stage.getBoundingClientRect();
+  const paneRect = pane.getBoundingClientRect();
+  if (
+    stageRect.width <= 0 ||
+    stageRect.height <= 0 ||
+    paneRect.width <= 0 ||
+    paneRect.height <= 0
+  ) {
+    return false;
+  }
+  const tolerance = 1;
+  return (
+    paneRect.left < stageRect.left - tolerance ||
+    paneRect.right > stageRect.right + tolerance ||
+    paneRect.top < stageRect.top - tolerance ||
+    paneRect.bottom > stageRect.bottom + tolerance
+  );
 }
 
 export function focusPaneFromPointer({
@@ -66,7 +94,13 @@ export function focusPaneFromPointer({
   }
   if (!target.reveal) {
     if (target.paneId !== focusedPaneId) {
-      store.focusPaneWithoutReveal(target.paneId);
+      if (workspace && isPaneClippedInWorkspace(target.element, workspace)) {
+        if (store.focusPane(target.paneId)) {
+          store.ensureFocusedPaneVisible(viewport);
+        }
+      } else {
+        store.focusPaneWithoutReveal(target.paneId);
+      }
     }
     return;
   }
