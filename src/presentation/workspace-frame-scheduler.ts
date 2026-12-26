@@ -527,6 +527,7 @@ export class WorkspaceFrameScheduler {
     const focusedPaneId = currentSnapshot.focusedPaneId;
     if (
       this.activePaneRearrangementSource &&
+      this.activePaneRearrangementSource.followFocusedPane !== false &&
       this.options.store.cameraMode() === "follow" &&
       currentSnapshot.presentationMode === "normal" &&
       focusedPaneId

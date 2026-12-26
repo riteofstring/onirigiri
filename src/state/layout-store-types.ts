@@ -53,6 +53,7 @@ export interface WorkspaceLayoutSnapshot {
 
 export interface WorkspacePaneRearrangementSource {
   affectedPaneIds: readonly PaneId[];
+  followFocusedPane?: boolean;
   revision: number;
   scene: WorkspaceScene;
   snapshot: WorkspaceLayoutSnapshot;

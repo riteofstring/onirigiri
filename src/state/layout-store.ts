@@ -207,9 +207,10 @@ export class WorkspaceLayoutStore extends WorkspaceLayoutCamera {
     );
   }
 
-  private capturePaneRearrangementSource(): void {
+  private capturePaneRearrangementSource(followFocusedPane = true): void {
     this.paneRearrangementSource = {
       affectedPaneIds: [],
+      followFocusedPane,
       revision: this.getSnapshot().paneRearrangementRevision + 1,
       scene: this.toScene(),
       snapshot: this.getSnapshot(),
@@ -705,11 +706,30 @@ export class WorkspaceLayoutStore extends WorkspaceLayoutCamera {
     const previous = this.getSnapshot();
     const restored = restoredWorkspaceScene(this.toScene(), layout);
     const maximizedPaneId = previous.maximizedPaneId;
+    const shouldAnimateRearrangement =
+      options.keepPresentation === true &&
+      options.animateRearrangement === true;
+    if (shouldAnimateRearrangement) {
+      this.capturePaneRearrangementSource(false);
+    }
     this.engine.restoreScene(restored.scene);
     this.scene = restored.scene;
     this.activeLayoutMutationId = null;
     this.focusRevealSuppressed = false;
-    this.clearPaneRearrangementSource();
+    let rearrangementRevision: number | null = null;
+    if (shouldAnimateRearrangement) {
+      this.completePaneRearrangementSource();
+      if (
+        this.paneRearrangementSource &&
+        this.paneRearrangementSource.affectedPaneIds.length > 0
+      ) {
+        rearrangementRevision = previous.paneRearrangementRevision + 1;
+      } else {
+        this.discardPaneRearrangementSource();
+      }
+    } else {
+      this.clearPaneRearrangementSource();
+    }
     if (options.keepPresentation) {
       const cameraWasMoving = workspaceNavigationIsMoving(previous);
       const nextMaximized =
@@ -718,6 +738,9 @@ export class WorkspaceLayoutStore extends WorkspaceLayoutCamera {
           : null;
       this.state.current.setState({
         maximizedPaneId: nextMaximized,
+        ...(rearrangementRevision === null
+          ? {}
+          : { paneRearrangementRevision: rearrangementRevision }),
       });
       const normalizedCursor = normalizeWorkspaceGridCursor(
         restored.scene,

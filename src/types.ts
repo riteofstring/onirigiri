@@ -42,6 +42,7 @@ export interface OnirigiriFocusHighlightOptions {
 export type WorkspaceGridAxes = "horizontal" | "spatial";
 
 export interface OnirigiriRestoreLayoutOptions {
+  animateRearrangement?: boolean;
   keepPresentation?: boolean;
 }
 export const defaultWorkspaceGridAxes: WorkspaceGridAxes = "spatial";

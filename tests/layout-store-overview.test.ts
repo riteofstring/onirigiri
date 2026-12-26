@@ -554,4 +554,41 @@ describe("workspace overview scale", () => {
     expect(store.getSnapshot().presentationMode).toBe("normal");
     expect(store.getSnapshot().maximizedPaneId).toBeNull();
   });
+
+  it("animates shifted panes on restoreLayout when animateRearrangement is true without following focus", () => {
+    const initial = [0, 1, 2, 3].map((index) => ({
+      columnId: `col-${String(index)}`,
+      paneId: `ripple-pane-${String(index)}`,
+      slotIndex: index,
+      surfaceKind: "test",
+      title: `Ripple pane ${String(index)}`,
+    }));
+    const { store } = sceneStore(
+      { panes: initial },
+      { height: 800, width: 1_280, x: 0, y: 0 },
+    );
+    const beforeRevision = store.getSnapshot().paneRearrangementRevision;
+
+    const rippled = createWorkspaceScene({
+      panes: [
+        initial[0]!,
+        { ...initial[2]!, slotIndex: 1 },
+        { ...initial[3]!, slotIndex: 2 },
+      ],
+    });
+    store.restoreLayout(
+      serializeWorkspaceLayout(rippled.scene, { column: 1, row: 0, split: 0 }),
+      { animateRearrangement: true, keepPresentation: true },
+    );
+
+    const after = store.getSnapshot();
+    expect(after.paneRearrangementRevision).toBe(beforeRevision + 1);
+    const source = store.paneRearrangementSourceFor(
+      after.paneRearrangementRevision,
+    );
+    expect(source?.followFocusedPane).toBe(false);
+    expect(source?.affectedPaneIds).toEqual(
+      expect.arrayContaining(["ripple-pane-2", "ripple-pane-3"]),
+    );
+  });
 });
