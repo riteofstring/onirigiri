@@ -10,9 +10,10 @@ import type {
   WorkspaceLayoutStore,
   WorkspacePaneRearrangementSource,
 } from "../state/layout-store.js";
-import type {
-  PanePresentationWriteCounts,
-  PanePresentationEngine,
+import {
+  paneRearrangementDurationMs,
+  type PanePresentationWriteCounts,
+  type PanePresentationEngine,
 } from "./pane-presentation-engine.js";
 import type {
   OnirigiriFocusHighlightMotion,
@@ -32,8 +33,14 @@ import type { WorkspaceMinimapPresentation } from "./workspace-minimap-presentat
 import {
   defaultCameraMotion,
   defaultFocusHighlightMotion,
+  onirigiriEaseOutQuad,
   type ResolvedCameraMotion,
 } from "./motion-curve.js";
+
+const paneRearrangementMotionCurve: OnirigiriMotionCurve = Object.freeze({
+  durationMs: paneRearrangementDurationMs,
+  easing: onirigiriEaseOutQuad,
+});
 import {
   workspaceMotionSceneItems,
   WorkspaceMotionSceneInventory,
@@ -634,13 +641,15 @@ export class WorkspaceFrameScheduler {
 
   private retargetCursor(snapshot: WorkspaceLayoutSnapshot): void {
     const previous = this.lastCursorGeometrySnapshot;
+    const rearranging =
+      snapshot.paneRearrangementRevision !== previous.paneRearrangementRevision;
     if (!this.cursorGeometryChanged(snapshot)) {
       return;
     }
     if (
       workspaceGridCursorsEqual(snapshot.cursor, previous.cursor) &&
       snapshot.maximizedPaneId === previous.maximizedPaneId &&
-      snapshot.paneRearrangementRevision === previous.paneRearrangementRevision
+      !rearranging
     ) {
       this.settleCursorFrame(snapshot);
       return;
@@ -656,7 +665,7 @@ export class WorkspaceFrameScheduler {
     }
     this.holdOverviewCameraInitialFrame(
       snapshot,
-      this.startCursorMotion(snapshot),
+      this.startCursorMotion(snapshot, rearranging),
     );
   }
 
@@ -676,8 +685,14 @@ export class WorkspaceFrameScheduler {
     this.cursorMotionInitialFramePending = false;
   }
 
-  private startCursorMotion(snapshot: WorkspaceLayoutSnapshot): boolean {
-    const { curve, followsStoreCamera } = this.cursorMotion(snapshot);
+  private startCursorMotion(
+    snapshot: WorkspaceLayoutSnapshot,
+    rearranging = false,
+  ): boolean {
+    const { curve, followsStoreCamera } = this.cursorMotion(
+      snapshot,
+      rearranging,
+    );
     const wasActive = motionIsActive(this.options.cursorPresentation);
     const initialFramePending = this.cursorMotionInitialFramePending;
     const style = this.motionOptions().highlightStyle ?? "glide";
@@ -718,10 +733,16 @@ export class WorkspaceFrameScheduler {
     }
   }
 
-  private cursorMotion(snapshot: WorkspaceLayoutSnapshot): {
+  private cursorMotion(
+    snapshot: WorkspaceLayoutSnapshot,
+    rearranging = false,
+  ): {
     curve: OnirigiriMotionCurve;
     followsStoreCamera: boolean;
   } {
+    if (rearranging && this.paneRearrangementInitialFramePending) {
+      return { curve: paneRearrangementMotionCurve, followsStoreCamera: false };
+    }
     const { camera, highlight } = this.motionOptions();
     if (highlight !== "camera") {
       return { curve: highlight, followsStoreCamera: false };

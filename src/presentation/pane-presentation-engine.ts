@@ -15,7 +15,7 @@ import {
   type PresentedPaneGeometry,
 } from "./pane-presentation-geometry.js";
 
-const paneRearrangementDurationMs = 160;
+export const paneRearrangementDurationMs = 160;
 
 interface PaneHostBinding {
   host: HTMLElement;

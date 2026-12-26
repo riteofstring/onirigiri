@@ -1765,6 +1765,47 @@ describe("WorkspaceFrameScheduler", () => {
     ).toMatchObject({ slotIndex: 3 });
     harness.scheduler.teardown();
   });
+
+  it("keeps the focus cursor locked to the moving pane during pane rearrangement", () => {
+    const cursorPresentation = new WorkspaceGridCursorPresentation();
+    const cursorHost = document.createElement("div");
+    cursorPresentation.bindCursorHost(cursorHost);
+    const harness = createSchedulerHarness(
+      undefined,
+      cursorPresentation,
+    );
+    harness.scheduler.start();
+    harness.frameHost.flushOne(0);
+    harness.store.setCameraModes(cameraModes("fixed", "fixed"));
+    expect(harness.store.focusPane("a")).toBe(true);
+    harness.frameHost.flushAll();
+
+    const startPaneX = harness.presentation.displayedPaneGeometry("a")!.x;
+    const startCursorX = translatedX(cursorHost.style.transform);
+    const initialDelta = startCursorX - startPaneX;
+
+    expect(harness.store.moveFocusedPane("right")).toBe(true);
+    let sawMidFlight = false;
+    for (let step = 0; step < 30; step += 1) {
+      harness.frameHost.flushOne(1000 + step * 16);
+      const currentPaneX = harness.presentation.displayedPaneGeometry("a")!.x;
+      const currentCursorX = translatedX(cursorHost.style.transform);
+      expect(currentCursorX - currentPaneX).toBeCloseTo(initialDelta, 1);
+      expect(cursorPresentation.hasActiveMotion()).toBe(
+        harness.presentation.hasActivePaneRearrangement(),
+      );
+      if (currentPaneX > startPaneX && harness.presentation.hasActivePaneRearrangement()) {
+        sawMidFlight = true;
+      }
+      if (!harness.presentation.hasActivePaneRearrangement()) {
+        break;
+      }
+    }
+    expect(sawMidFlight).toBe(true);
+    expect(harness.presentation.hasActivePaneRearrangement()).toBe(false);
+    expect(cursorPresentation.hasActiveMotion()).toBe(false);
+    harness.scheduler.teardown();
+  });
 });
 
 function translatedX(transform: string): number {
