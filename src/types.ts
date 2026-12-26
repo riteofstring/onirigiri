@@ -17,7 +17,7 @@ export type WorkspaceFocusPlacement = "anchor" | "nearest";
 export type WorkspaceFocusAnchor = "start" | "center" | "top-left";
 export type WorkspaceDirectionControlMode =
   "focus" | "move-pane" | "move-group";
-export type WorkspaceCameraMode = "fixed" | "follow";
+export type WorkspaceCameraMode = "fixed" | "follow" | "focus";
 export type WorkspaceCameraModes = Readonly<
   Record<WorkspacePresentationMode, WorkspaceCameraMode>
 >;

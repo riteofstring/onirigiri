@@ -579,7 +579,12 @@ export abstract class WorkspaceLayoutCamera {
       state.maximizedPaneId,
       useReveal
         ? {
-            current: state,
+            current: {
+              horizontalAnchorOffset: state.targetHorizontalAnchorOffset,
+              scrollColumn: state.targetScrollColumn,
+              scrollRow: state.targetScrollRow,
+              verticalAnchorOffset: state.targetVerticalAnchorOffset,
+            },
             camera: this.sameCellFocus ? "if-needed" : this.focusCamera,
             placement: this.focusPlacement,
             vertical: this.verticalFocus,

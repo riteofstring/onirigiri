@@ -553,6 +553,7 @@ export class WorkspaceFrameScheduler {
           },
         );
         this.options.presentation.compensatePaneHostsForCameraOffset(offset);
+        this.options.cursorPresentation?.compensateForCameraOffset(offset);
         rendered = this.renderItemsForSnapshot(currentSnapshot);
         items = rendered.items;
       }

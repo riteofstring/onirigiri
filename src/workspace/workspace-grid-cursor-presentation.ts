@@ -169,6 +169,15 @@ export class WorkspaceGridCursorPresentation {
     return this.binding !== null && this.binding.motion !== null;
   }
 
+  compensateForCameraOffset(offset: { x: number; y: number }): void {
+    const binding = this.binding;
+    if (!binding || !Number.isFinite(binding.lastX) || !Number.isFinite(binding.lastY)) {
+      return;
+    }
+    binding.lastX -= offset.x;
+    binding.lastY -= offset.y;
+  }
+
   isMovingTo(item: WorkspaceGridCursorRenderItem): boolean {
     const motion = this.binding?.motion;
     return (

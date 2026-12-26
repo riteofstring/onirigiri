@@ -443,8 +443,15 @@ export class WorkspaceLayoutStore extends WorkspaceLayoutCamera {
       return false;
     }
     this.completePaneRearrangementSource();
-    this.holdCameraPosition();
-    this.setCursorForPaneWithoutCamera(paneId);
+    if (
+      this.overviewCamera.mode === "normal" &&
+      this.cameraMode() === "focus"
+    ) {
+      this.setCursorForPane(paneId);
+    } else {
+      this.holdCameraPosition();
+      this.setCursorForPaneWithoutCamera(paneId);
+    }
     if (
       this.overviewCamera.mode === "overview" &&
       this.cameraMode() === "follow"
