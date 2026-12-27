@@ -132,6 +132,8 @@ export class WorkspaceFrameScheduler {
   private overviewCameraMotionInitialFramePending = false;
   private activePaneRearrangementSource: WorkspacePaneRearrangementSource | null =
     null;
+  private activePaneRearrangementCurve: OnirigiriMotionCurve | null = null;
+  private activePaneRearrangementFollowsStoreCamera = false;
   private pendingOverviewCameraBoundary: WorkspaceLayoutSnapshot | null = null;
   private pendingOverviewCameraBoundaryFrameCount = 0;
   private paneRearrangementInitialFramePending = false;
@@ -585,6 +587,9 @@ export class WorkspaceFrameScheduler {
     );
     this.paneRearrangementInitialFramePending =
       retargeted && !followsStoreCamera;
+    this.activePaneRearrangementCurve = retargeted ? curve : null;
+    this.activePaneRearrangementFollowsStoreCamera =
+      retargeted && followsStoreCamera;
     if (!retargeted) {
       this.clearActivePaneRearrangementSource();
     }
@@ -744,8 +749,11 @@ export class WorkspaceFrameScheduler {
     curve: OnirigiriMotionCurve;
     followsStoreCamera: boolean;
   } {
-    if (rearranging && this.paneRearrangementInitialFramePending) {
-      return { curve: defaultPaneRearrangementCurve, followsStoreCamera: false };
+    if (rearranging && this.activePaneRearrangementCurve) {
+      return {
+        curve: this.activePaneRearrangementCurve,
+        followsStoreCamera: this.activePaneRearrangementFollowsStoreCamera,
+      };
     }
     const { camera, highlight } = this.motionOptions();
     if (highlight !== "camera") {
@@ -787,11 +795,12 @@ export class WorkspaceFrameScheduler {
 
   private clearActivePaneRearrangementSource(): void {
     const source = this.activePaneRearrangementSource;
-    if (!source) {
-      return;
+    if (source) {
+      this.options.store.clearPaneRearrangementSource(source.revision);
+      this.activePaneRearrangementSource = null;
     }
-    this.options.store.clearPaneRearrangementSource(source.revision);
-    this.activePaneRearrangementSource = null;
+    this.activePaneRearrangementCurve = null;
+    this.activePaneRearrangementFollowsStoreCamera = false;
   }
 
   private sourceMotionSceneItems(): PaneRenderItem[] {
