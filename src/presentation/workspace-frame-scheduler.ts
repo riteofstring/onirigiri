@@ -558,32 +558,40 @@ export class WorkspaceFrameScheduler {
         items = rendered.items;
       }
     }
+    const followsStoreCamera =
+      this.options.store.cameraMode() === "focus" &&
+      currentSnapshot.presentationMode === "normal";
+    const curve = followsStoreCamera
+      ? this.motionOptions().camera.navigation
+      : paneRearrangementMotionCurve;
+    const retargeted = this.options.presentation.retargetPaneRearrangement(
+      this.motionSceneInventory.resolve(
+        {
+          compactLayout: this.options.compactLayoutProvider(),
+          engine: this.options.engine,
+          moving: false,
+          snapshot: currentSnapshot,
+          viewport: this.options.viewportProvider(),
+        },
+        items,
+        this.renderer.worldBoxes({
+          compactLayout: this.options.compactLayoutProvider(),
+          engine: this.options.engine,
+          moving: false,
+          snapshot: currentSnapshot,
+          viewport: this.options.viewportProvider(),
+        }),
+      ).items,
+      [
+        ...this.lastRenderedItems,
+        ...rendered.sourceItems,
+        ...this.sourceMotionSceneItems(),
+      ],
+      curve,
+    );
     this.paneRearrangementInitialFramePending =
-      this.options.presentation.retargetPaneRearrangement(
-        this.motionSceneInventory.resolve(
-          {
-            compactLayout: this.options.compactLayoutProvider(),
-            engine: this.options.engine,
-            moving: false,
-            snapshot: currentSnapshot,
-            viewport: this.options.viewportProvider(),
-          },
-          items,
-          this.renderer.worldBoxes({
-            compactLayout: this.options.compactLayoutProvider(),
-            engine: this.options.engine,
-            moving: false,
-            snapshot: currentSnapshot,
-            viewport: this.options.viewportProvider(),
-          }),
-        ).items,
-        [
-          ...this.lastRenderedItems,
-          ...rendered.sourceItems,
-          ...this.sourceMotionSceneItems(),
-        ],
-      );
-    if (!this.paneRearrangementInitialFramePending) {
+      retargeted && !followsStoreCamera;
+    if (!retargeted) {
       this.clearActivePaneRearrangementSource();
     }
     return currentSnapshot;
@@ -658,7 +666,8 @@ export class WorkspaceFrameScheduler {
     if (
       snapshot.layoutChangeKind === "restore" &&
       snapshot.layoutRevision !== previous.layoutRevision &&
-      !workspaceSnapshotIsMoving(snapshot)
+      !workspaceSnapshotIsMoving(snapshot) &&
+      !rearranging
     ) {
       this.options.cursorPresentation?.snapMotion();
       this.cursorMotionInitialFramePending = false;

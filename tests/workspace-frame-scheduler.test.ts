@@ -1806,10 +1806,88 @@ describe("WorkspaceFrameScheduler", () => {
     expect(cursorPresentation.hasActiveMotion()).toBe(false);
     harness.scheduler.teardown();
   });
+
+  it("phase-locks moved pane, camera, and cursor in focus camera mode without screen-space lurch", () => {
+    const cursorPresentation = new WorkspaceGridCursorPresentation();
+    const cursorHost = document.createElement("div");
+    cursorPresentation.bindCursorHost(cursorHost);
+    const harness = createSchedulerHarness(undefined, cursorPresentation);
+    harness.scheduler.start();
+    harness.frameHost.flushOne(0);
+    harness.store.setCameraModes(cameraModes("focus", "follow"));
+    expect(harness.store.focusPane("a")).toBe(true);
+    harness.frameHost.flushAll();
+
+    const startWorldX = translatedX(harness.stage.style.transform);
+    const startPaneX = harness.presentation.displayedPaneGeometry("a")!.x;
+    const startCursorX = translatedX(cursorHost.style.transform);
+    const initialCursorDelta = startCursorX - startPaneX;
+    const startScreenX = startWorldX + startPaneX;
+
+    expect(harness.store.moveFocusedPane("right")).toBe(true);
+    let sawCameraMove = false;
+    for (let step = 0; step < 30; step += 1) {
+      harness.frameHost.flushOne(1000 + step * 16);
+      const worldX = translatedX(harness.stage.style.transform);
+      const paneX = harness.presentation.displayedPaneGeometry("a")!.x;
+      const cursorX = translatedX(cursorHost.style.transform);
+      expect(worldX + paneX).toBeCloseTo(startScreenX, 1);
+      expect(cursorX - paneX).toBeCloseTo(initialCursorDelta, 1);
+      if (worldX !== startWorldX) {
+        sawCameraMove = true;
+      }
+      if (!harness.presentation.hasActivePaneRearrangement()) {
+        break;
+      }
+    }
+    expect(sawCameraMove).toBe(true);
+    harness.scheduler.teardown();
+  });
+
+  it("smoothly animates both pane and camera on Y-axis restoreLayout with animateRearrangement", () => {
+    const harness = createSchedulerHarness();
+    harness.scheduler.start();
+    harness.frameHost.flushOne(0);
+    harness.store.setCameraModes(cameraModes("focus", "follow"));
+    expect(harness.store.focusPane("a")).toBe(true);
+    harness.frameHost.flushAll();
+
+    const startPaneY = harness.presentation.displayedPaneGeometry("a")!.y;
+    const startWorldY = translatedY(harness.stage.style.transform);
+    const layout = serializeWorkspaceLayout(
+      harness.store.toScene(),
+      harness.store.getSnapshot().cursor,
+    );
+    const moved = {
+      ...layout,
+      columns: layout.columns.map((column) =>
+        column.cells.some((cell) => cell.paneId === "a")
+          ? { ...column, planeIndex: 1, slotIndex: 1 }
+          : column,
+      ),
+      cursor: { column: 1, row: 1, split: 0 },
+    };
+    harness.store.restoreLayout(moved, {
+      animateRearrangement: true,
+      keepPresentation: true,
+    });
+    harness.frameHost.flushOne(1000);
+    const midPaneY = harness.presentation.displayedPaneGeometry("a")!.y;
+    const midWorldY = translatedY(harness.stage.style.transform);
+    expect(harness.presentation.hasActivePaneRearrangement()).toBe(true);
+    expect(midPaneY).toBeGreaterThan(startPaneY);
+    expect(midWorldY).toBeLessThan(startWorldY);
+    harness.scheduler.teardown();
+  });
 });
 
 function translatedX(transform: string): number {
   const match = /translate3d\((-?[\d.]+)px/.exec(transform);
+  return match ? Number(match[1]) : 0;
+}
+
+function translatedY(transform: string): number {
+  const match = /translate3d\(-?[\d.]+px,\s*(-?[\d.]+)px/.exec(transform);
   return match ? Number(match[1]) : 0;
 }
 

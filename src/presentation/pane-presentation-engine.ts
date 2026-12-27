@@ -1,5 +1,12 @@
-import type { PaneId, PaneRenderItem, PaneWorldBox, Rect } from "../types.js";
+import type {
+  OnirigiriMotionCurve,
+  PaneId,
+  PaneRenderItem,
+  PaneWorldBox,
+  Rect,
+} from "../types.js";
 import type { WorkspaceLayoutSnapshot } from "../state/layout-store.js";
+import { MotionTimeline, onirigiriEaseOutQuad } from "./motion-curve.js";
 import type { WorkspacePresentedPaneGeometry } from "./workspace-motion-presentation.js";
 import {
   displayedPaneBox,
@@ -16,6 +23,11 @@ import {
 } from "./pane-presentation-geometry.js";
 
 export const paneRearrangementDurationMs = 160;
+
+const defaultPaneRearrangementCurve: OnirigiriMotionCurve = Object.freeze({
+  durationMs: paneRearrangementDurationMs,
+  easing: onirigiriEaseOutQuad,
+});
 
 interface PaneHostBinding {
   host: HTMLElement;
@@ -58,7 +70,10 @@ export class PanePresentationEngine {
   private lastOverviewTransitioning: boolean | null = null;
   private lastViewportHeight = Number.NaN;
   private lastViewportWidth = Number.NaN;
-  private paneRearrangementElapsedMs = paneRearrangementDurationMs;
+  private readonly paneRearrangementTimeline = new MotionTimeline(
+    defaultPaneRearrangementCurve,
+  );
+  private paneRearrangementActive = false;
   private focusedColumnId: string | null = null;
   private workspaceHost: HTMLElement | null = null;
 
@@ -235,6 +250,7 @@ export class PanePresentationEngine {
   retargetPaneRearrangement(
     items: readonly PaneRenderItem[],
     sourceItems: readonly PaneWorldBox[] = [],
+    curve: OnirigiriMotionCurve = defaultPaneRearrangementCurve,
   ): boolean {
     const itemByPaneId = new Map(items.map((item) => [item.paneId, item]));
     const sourceItemByPaneId = new Map(
@@ -248,9 +264,12 @@ export class PanePresentationEngine {
     );
     const changed = changedMounted || changedIngress;
     if (!changed) {
+      this.paneRearrangementActive = false;
+      this.paneRearrangementTimeline.finish();
       return false;
     }
-    this.paneRearrangementElapsedMs = 0;
+    this.paneRearrangementTimeline.restart(curve);
+    this.paneRearrangementActive = true;
     return true;
   }
 
@@ -333,31 +352,23 @@ export class PanePresentationEngine {
   }
 
   private paneRearrangementProgress(): number {
-    return Math.min(
-      1,
-      Math.max(
-        0,
-        this.paneRearrangementElapsedMs / paneRearrangementDurationMs,
-      ),
-    );
+    return this.paneRearrangementActive
+      ? this.paneRearrangementTimeline.sample().progress
+      : 1;
   }
 
   advancePaneRearrangement(deltaMs: number): boolean {
     if (!this.hasActivePaneRearrangement()) {
       return false;
     }
-    this.paneRearrangementElapsedMs = Math.min(
-      paneRearrangementDurationMs,
-      this.paneRearrangementElapsedMs + Math.max(0, deltaMs),
-    );
-    const progress =
-      this.paneRearrangementElapsedMs / paneRearrangementDurationMs;
+    const sample = this.paneRearrangementTimeline.advance(deltaMs);
     for (const binding of this.bindings.values()) {
       if (binding.paneRearrangement) {
-        binding.paneRearrangementProgress = progress;
+        binding.paneRearrangementProgress = sample.progress;
       }
     }
-    if (this.paneRearrangementElapsedMs >= paneRearrangementDurationMs) {
+    if (sample.done) {
+      this.paneRearrangementActive = false;
       for (const binding of this.bindings.values()) {
         if (!binding.paneRearrangement) {
           continue;
@@ -370,7 +381,7 @@ export class PanePresentationEngine {
   }
 
   hasActivePaneRearrangement(): boolean {
-    if (this.paneRearrangementElapsedMs >= paneRearrangementDurationMs) {
+    if (!this.paneRearrangementActive) {
       return false;
     }
     return (
@@ -382,7 +393,8 @@ export class PanePresentationEngine {
   }
 
   snapPaneRearrangement(): void {
-    this.paneRearrangementElapsedMs = paneRearrangementDurationMs;
+    this.paneRearrangementActive = false;
+    this.paneRearrangementTimeline.finish();
     for (const binding of this.bindings.values()) {
       binding.paneRearrangement = null;
       binding.paneRearrangementProgress = 1;

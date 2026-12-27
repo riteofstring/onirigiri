@@ -768,7 +768,7 @@ export class WorkspaceLayoutStore extends WorkspaceLayoutCamera {
       this.setCursor(restored.cursor);
       if (this.overviewCamera.mode !== "normal") {
         this.retargetOverviewFollowCamera();
-      } else if (!cameraWasMoving) {
+      } else if (!cameraWasMoving && rearrangementRevision === null) {
         this.snapScrollToTarget();
       }
       this.notify(true, "restore");

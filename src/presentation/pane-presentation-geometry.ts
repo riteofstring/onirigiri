@@ -77,7 +77,7 @@ export function interpolatedPaneGeometry(
   motionProgress: number,
   item: PaneRenderItem,
 ): PresentedPaneGeometry {
-  const progress = easedPaneRearrangementProgress(motionProgress);
+  const progress = Math.min(1, Math.max(0, motionProgress));
   const destination = paneBoxForItem(item);
   const scale = interpolate(motion.fromScale, item.scale, progress);
   const visualWidth = interpolate(
@@ -132,10 +132,6 @@ export function samePaneBox(left: PaneBox, right: PaneBox): boolean {
 
 export function normalizedPaneScale(value: number): number {
   return Number.isFinite(value) && value > 0 ? value : 1;
-}
-
-function easedPaneRearrangementProgress(progress: number): number {
-  return 1 - (1 - progress) * (1 - progress);
 }
 
 function interpolate(start: number, end: number, progress: number): number {
