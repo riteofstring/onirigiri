@@ -122,9 +122,10 @@ export class WorkspaceLayoutStore extends WorkspaceLayoutCamera {
       discardPaneRearrangementSource: () =>
         this.discardPaneRearrangementSource(),
       engine,
+      finishPaneRearrangementCursor: (paneId) =>
+        this.finishPaneRearrangementCursor(paneId),
       focusedColumnId: () => this.focusedColumnId(),
       focusedPaneId: () => this.focusedPaneId(),
-      holdCameraPosition: () => this.holdCameraPosition(),
       incrementRevision: () => {
         this.state.current.setState({
           paneRearrangementRevision:
@@ -132,8 +133,6 @@ export class WorkspaceLayoutStore extends WorkspaceLayoutCamera {
         });
       },
       notify: (layoutChanged) => this.notify(layoutChanged),
-      setCursorForPaneWithoutCamera: (paneId) =>
-        this.setCursorForPaneWithoutCamera(paneId),
     });
     this.paneOpening = new WorkspacePaneOpeningController({
       commitPane: (paneId) => {
@@ -432,6 +431,18 @@ export class WorkspaceLayoutStore extends WorkspaceLayoutCamera {
     return closedPaneId;
   }
 
+  private finishPaneRearrangementCursor(paneId: PaneId): void {
+    if (
+      this.overviewCamera.mode === "normal" &&
+      this.cameraMode() === "focus"
+    ) {
+      this.setCursorForPane(paneId);
+    } else {
+      this.holdCameraPosition();
+      this.setCursorForPaneWithoutCamera(paneId);
+    }
+  }
+
   moveFocusedPane(direction: PaneMoveDirection): boolean {
     const paneId = this.focusedPaneId();
     if (!paneId) {
@@ -443,15 +454,7 @@ export class WorkspaceLayoutStore extends WorkspaceLayoutCamera {
       return false;
     }
     this.completePaneRearrangementSource();
-    if (
-      this.overviewCamera.mode === "normal" &&
-      this.cameraMode() === "focus"
-    ) {
-      this.setCursorForPane(paneId);
-    } else {
-      this.holdCameraPosition();
-      this.setCursorForPaneWithoutCamera(paneId);
-    }
+    this.finishPaneRearrangementCursor(paneId);
     if (
       this.overviewCamera.mode === "overview" &&
       this.cameraMode() === "follow"

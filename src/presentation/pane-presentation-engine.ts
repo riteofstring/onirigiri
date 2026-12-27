@@ -24,7 +24,7 @@ import {
 
 export const paneRearrangementDurationMs = 160;
 
-const defaultPaneRearrangementCurve: OnirigiriMotionCurve = Object.freeze({
+export const defaultPaneRearrangementCurve: OnirigiriMotionCurve = Object.freeze({
   durationMs: paneRearrangementDurationMs,
   easing: onirigiriEaseOutQuad,
 });

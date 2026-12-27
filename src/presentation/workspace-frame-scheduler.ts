@@ -11,7 +11,7 @@ import type {
   WorkspacePaneRearrangementSource,
 } from "../state/layout-store.js";
 import {
-  paneRearrangementDurationMs,
+  defaultPaneRearrangementCurve,
   type PanePresentationWriteCounts,
   type PanePresentationEngine,
 } from "./pane-presentation-engine.js";
@@ -33,14 +33,8 @@ import type { WorkspaceMinimapPresentation } from "./workspace-minimap-presentat
 import {
   defaultCameraMotion,
   defaultFocusHighlightMotion,
-  onirigiriEaseOutQuad,
   type ResolvedCameraMotion,
 } from "./motion-curve.js";
-
-const paneRearrangementMotionCurve: OnirigiriMotionCurve = Object.freeze({
-  durationMs: paneRearrangementDurationMs,
-  easing: onirigiriEaseOutQuad,
-});
 import {
   workspaceMotionSceneItems,
   WorkspaceMotionSceneInventory,
@@ -563,7 +557,7 @@ export class WorkspaceFrameScheduler {
       currentSnapshot.presentationMode === "normal";
     const curve = followsStoreCamera
       ? this.motionOptions().camera.navigation
-      : paneRearrangementMotionCurve;
+      : defaultPaneRearrangementCurve;
     const retargeted = this.options.presentation.retargetPaneRearrangement(
       this.motionSceneInventory.resolve(
         {
@@ -751,7 +745,7 @@ export class WorkspaceFrameScheduler {
     followsStoreCamera: boolean;
   } {
     if (rearranging && this.paneRearrangementInitialFramePending) {
-      return { curve: paneRearrangementMotionCurve, followsStoreCamera: false };
+      return { curve: defaultPaneRearrangementCurve, followsStoreCamera: false };
     }
     const { camera, highlight } = this.motionOptions();
     if (highlight !== "camera") {

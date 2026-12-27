@@ -11,12 +11,11 @@ interface PaneRearrangementHooks {
   completePaneRearrangementSource: () => void;
   discardPaneRearrangementSource: () => void;
   engine: WorkspaceLikeLayoutEngine;
+  finishPaneRearrangementCursor: (paneId: PaneId) => void;
   focusedColumnId: () => ColumnId | null;
   focusedPaneId: () => PaneId | null;
-  holdCameraPosition: () => void;
   incrementRevision: () => void;
   notify: (layoutChanged?: boolean) => void;
-  setCursorForPaneWithoutCamera: (paneId: PaneId) => void;
 }
 
 export class PaneRearrangementController {
@@ -77,8 +76,7 @@ export class PaneRearrangementController {
       return false;
     }
     this.hooks.completePaneRearrangementSource();
-    this.hooks.holdCameraPosition();
-    this.hooks.setCursorForPaneWithoutCamera(paneId);
+    this.hooks.finishPaneRearrangementCursor(paneId);
     this.selectedColumnId = this.hooks.focusedColumnId();
     this.hooks.incrementRevision();
     this.hooks.notify();
@@ -96,8 +94,7 @@ export class PaneRearrangementController {
       return false;
     }
     this.hooks.completePaneRearrangementSource();
-    this.hooks.holdCameraPosition();
-    this.hooks.setCursorForPaneWithoutCamera(paneId);
+    this.hooks.finishPaneRearrangementCursor(paneId);
     this.clearWithoutNotify();
     this.hooks.incrementRevision();
     this.hooks.notify();
