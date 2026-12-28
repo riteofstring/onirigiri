@@ -449,6 +449,8 @@ export abstract class WorkspaceLayoutEngineBase extends WorkspaceLayoutGeometry 
     const occupiedCells = column.cells.filter((cell) => cell.paneId !== null);
     if (occupiedCells.length === 0) {
       column.cells = [];
+      delete column.splitAxis;
+      delete column.splitTree;
       return;
     }
     if (occupiedCells.length === 1) {
@@ -463,6 +465,8 @@ export abstract class WorkspaceLayoutEngineBase extends WorkspaceLayoutGeometry 
           weight: 1,
         },
       ];
+      delete column.splitAxis;
+      delete column.splitTree;
     }
   }
 
@@ -500,6 +504,16 @@ export abstract class WorkspaceLayoutEngineBase extends WorkspaceLayoutGeometry 
     const widthSpec = normalizedColumnWidthSpec(
       this.scene.defaultColumnWidthSpec,
     );
+    const resetSplitTreeWeights = (
+      node: NonNullable<WorkspaceColumn["splitTree"]>,
+    ): NonNullable<WorkspaceColumn["splitTree"]> =>
+      node.kind === "pane"
+        ? { ...node, weight: 1 }
+        : {
+            ...node,
+            weight: 1,
+            children: node.children.map(resetSplitTreeWeights),
+          };
     this.columns = this.columns.map((column) => {
       const {
         previousProportionWidth: _previousProportionWidth,
@@ -507,6 +521,9 @@ export abstract class WorkspaceLayoutEngineBase extends WorkspaceLayoutGeometry 
       } = column;
       return {
         ...nextColumn,
+        ...(column.splitTree
+          ? { splitTree: resetSplitTreeWeights(column.splitTree) }
+          : {}),
         widthOverride: false,
         cells: column.cells.map((cell) => {
           const { heightPx: _heightPx, ...nextCell } = cell;

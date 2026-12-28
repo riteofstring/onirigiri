@@ -297,7 +297,13 @@ export class WorkspaceLikeLayoutEngine
     const source = this.locationForPane(paneId);
     const column = source ? this.columns[source.columnIndex] : undefined;
     const sourceCell = source ? column?.cells[source.rowIndex] : undefined;
-    if (!source || !column || !sourceCell || column.splitTree) {
+    if (
+      !source ||
+      !column ||
+      !sourceCell ||
+      column.splitTree ||
+      column.splitAxis === "horizontal"
+    ) {
       return false;
     }
     const splitWeight = sourceCell.weight;
