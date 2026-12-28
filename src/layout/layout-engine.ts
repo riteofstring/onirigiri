@@ -100,14 +100,13 @@ export class WorkspaceLikeLayoutEngine
 
   closePane(paneId: PaneId): void {
     this.paneById.delete(paneId);
-    this.columns = this.columns.map((column) => ({
-      ...column,
-      cells: column.cells.map((cell) =>
-        cell.paneId === paneId
-          ? { ...cell, paneId: null, reserved: false }
-          : cell,
-      ),
-    }));
+    for (const column of this.columns) {
+      for (const cell of column.cells) {
+        if (cell.paneId === paneId) {
+          this.clearSourceCellAndPruneSplitTree(column, cell, paneId);
+        }
+      }
+    }
     for (const column of this.columns) {
       this.normalizeTransientCells(column);
     }
@@ -377,6 +376,28 @@ export class WorkspaceLikeLayoutEngine
       currentTarget.cells,
       currentSource.cells,
     ];
+    const sourceTree = currentSource.splitTree;
+    const sourceAxis = currentSource.splitAxis;
+    if (currentTarget.splitTree !== undefined) {
+      currentSource.splitTree = currentTarget.splitTree;
+    } else {
+      delete currentSource.splitTree;
+    }
+    if (currentTarget.splitAxis !== undefined) {
+      currentSource.splitAxis = currentTarget.splitAxis;
+    } else {
+      delete currentSource.splitAxis;
+    }
+    if (sourceTree !== undefined) {
+      currentTarget.splitTree = sourceTree;
+    } else {
+      delete currentTarget.splitTree;
+    }
+    if (sourceAxis !== undefined) {
+      currentTarget.splitAxis = sourceAxis;
+    } else {
+      delete currentTarget.splitAxis;
+    }
     this.movePaneCellsToColumn(currentSource.cells, currentSource.columnId);
     this.movePaneCellsToColumn(currentTarget.cells, currentTarget.columnId);
     this.removeEmptyColumns();
@@ -457,9 +478,19 @@ export class WorkspaceLikeLayoutEngine
       ...paneSurface,
     };
     this.paneById.set(pane.paneId, pane);
-    this.appendPaneCell(targetColumn, pane.paneId, {
-      weight: normalizedPaneWeight(request.weight ?? 1),
-    });
+    const weight = normalizedPaneWeight(request.weight ?? 1);
+    this.appendPaneCell(targetColumn, pane.paneId, { weight });
+    if (targetColumn.splitTree) {
+      targetColumn.splitTree = {
+        axis: "vertical",
+        children: [
+          targetColumn.splitTree,
+          { kind: "pane", paneId: pane.paneId, weight },
+        ],
+        kind: "split",
+        weight: 1,
+      };
+    }
     return pane.paneId;
   }
 
