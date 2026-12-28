@@ -58,6 +58,7 @@ import type {
   WorkspaceGridCursorRenderItem,
   WorkspaceGridOrigin,
   WorkspaceFocusAnchor,
+  WorkspaceSplitNode,
   WorkspaceFocusCamera,
   WorkspaceFocusPlacement,
   WorkspacePane,
@@ -231,6 +232,17 @@ export class WorkspaceLikeLayoutEngine
     );
     targetCell.paneId = paneId;
     targetCell.reserved = false;
+    if (targetColumn.splitTree) {
+      targetColumn.splitTree = {
+        axis: "vertical",
+        children: [
+          targetColumn.splitTree,
+          { kind: "pane", paneId, weight: targetCell.weight },
+        ],
+        kind: "split",
+        weight: 1,
+      };
+    }
     this.movePaneStateToColumn(paneId, targetColumn.columnId);
     this.normalizeTransientCells(currentSourceColumn);
     this.removeEmptyColumns();
@@ -285,7 +297,7 @@ export class WorkspaceLikeLayoutEngine
     const source = this.locationForPane(paneId);
     const column = source ? this.columns[source.columnIndex] : undefined;
     const sourceCell = source ? column?.cells[source.rowIndex] : undefined;
-    if (!source || !column || !sourceCell) {
+    if (!source || !column || !sourceCell || column.splitTree) {
       return false;
     }
     const splitWeight = sourceCell.weight;
@@ -1012,6 +1024,47 @@ export class WorkspaceLikeLayoutEngine
       columnId: column.columnId,
     });
     this.insertPaneBesideSource(createdPaneId, source, direction);
+    if (column.splitTree) {
+      const withoutCreated = removeSplitTreeLeaf(column.splitTree, createdPaneId);
+      if (withoutCreated) {
+        const insertBeside = (node: WorkspaceSplitNode): WorkspaceSplitNode => {
+          if (node.kind === "pane") {
+            if (node.paneId !== paneId) return node;
+            const added: WorkspaceSplitNode = { kind: "pane", paneId: createdPaneId, weight: 1 };
+            return {
+              kind: "split",
+              axis: "vertical",
+              weight: node.weight,
+              children:
+                direction === "up"
+                  ? [added, { ...node, weight: 1 }]
+                  : [{ ...node, weight: 1 }, added],
+            };
+          }
+          if (node.axis === "vertical") {
+            const idx = node.children.findIndex(
+              (child) => child.kind === "pane" && child.paneId === paneId,
+            );
+            if (idx >= 0) {
+              const targetChild = node.children[idx]!;
+              const added: WorkspaceSplitNode = {
+                kind: "pane",
+                paneId: createdPaneId,
+                weight: targetChild.weight,
+              };
+              const nextChildren = [...node.children];
+              nextChildren.splice(direction === "up" ? idx : idx + 1, 0, added);
+              return { ...node, children: nextChildren };
+            }
+          }
+          return { ...node, children: node.children.map(insertBeside) };
+        };
+        const updated = insertBeside(withoutCreated);
+        if (updated.kind === "split") {
+          column.splitTree = updated;
+        }
+      }
+    }
     if (viewport && heights) {
       const [upper, lower] =
         direction === "up" ? [createdPaneId, paneId] : [paneId, createdPaneId];
