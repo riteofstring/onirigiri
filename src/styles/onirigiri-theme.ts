@@ -182,6 +182,8 @@ export const onirigiriStyleStateAttributes = [
   "data-moving",
   "data-onirigiri-content-ready",
   "data-onirigiri-picture-ready",
+  "data-onirigiri-shielded",
+  "data-onirigiri-world-surface",
   "data-overview-control",
   "data-overview-progress",
   "data-presentation-mode",

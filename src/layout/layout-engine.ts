@@ -225,23 +225,36 @@ export class WorkspaceLikeLayoutEngine
       return true;
     }
 
-    currentSourceCell.paneId = null;
-    currentSourceCell.reserved = false;
-    if (currentSourceColumn.splitTree) {
-      const pruned = removeSplitTreeLeaf(currentSourceColumn.splitTree, paneId);
-      if (pruned && pruned.kind === "split") {
-        currentSourceColumn.splitTree = pruned;
-      } else {
-        delete currentSourceColumn.splitTree;
-        delete currentSourceColumn.splitAxis;
-      }
-    }
+    this.clearSourceCellAndPruneSplitTree(
+      currentSourceColumn,
+      currentSourceCell,
+      paneId,
+    );
     targetCell.paneId = paneId;
     targetCell.reserved = false;
     this.movePaneStateToColumn(paneId, targetColumn.columnId);
     this.normalizeTransientCells(currentSourceColumn);
     this.removeEmptyColumns();
     return true;
+  }
+
+  private clearSourceCellAndPruneSplitTree(
+    column: WorkspaceColumn,
+    cell: WorkspaceCell,
+    paneId: PaneId,
+  ): void {
+    cell.paneId = null;
+    cell.reserved = false;
+    if (!column.splitTree) {
+      return;
+    }
+    const pruned = removeSplitTreeLeaf(column.splitTree, paneId);
+    if (pruned && pruned.kind === "split") {
+      column.splitTree = pruned;
+    } else {
+      delete column.splitTree;
+      delete column.splitAxis;
+    }
   }
 
   private materializePaneMoveDestination(
@@ -296,8 +309,11 @@ export class WorkspaceLikeLayoutEngine
     if (!insertion) {
       return false;
     }
-    insertion.sourceCell.paneId = null;
-    insertion.sourceCell.reserved = false;
+    this.clearSourceCellAndPruneSplitTree(
+      insertion.sourceColumn,
+      insertion.sourceCell,
+      paneId,
+    );
     const splitCells: WorkspaceCell[] = [
       {
         paneId: insertion.targetCell.paneId,

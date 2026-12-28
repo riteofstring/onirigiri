@@ -535,8 +535,65 @@ function paneOwnersForLayout(
     for (const cell of column.cells) {
       assertLayoutCellOwner(cell, column.columnId, paneById, ownerByPaneId);
     }
+    assertLayoutColumnSplitTree(column);
   }
   return ownerByPaneId;
+}
+
+function assertLayoutColumnSplitTree(column: WorkspaceColumn): void {
+  if (!column.splitTree) {
+    return;
+  }
+  const occupiedPaneIds = new Set(
+    column.cells
+      .map((cell) => cell.paneId)
+      .filter((paneId): paneId is PaneId => paneId !== null),
+  );
+  const treePaneIds = new Set<PaneId>();
+  const visit = (node: WorkspaceColumn["splitTree"]): void => {
+    if (!node || typeof node !== "object") {
+      throw new Error(
+        `Onirigiri layout has an invalid split tree node in ${column.columnId}`,
+      );
+    }
+    if (node.kind === "pane") {
+      if (
+        typeof node.paneId !== "string" ||
+        !node.paneId ||
+        !Number.isFinite(node.weight) ||
+        node.weight <= 0 ||
+        treePaneIds.has(node.paneId) ||
+        !occupiedPaneIds.has(node.paneId)
+      ) {
+        throw new Error(
+          `Onirigiri layout split tree leaf "${String(node.paneId)}" does not match an occupied cell in ${column.columnId}`,
+        );
+      }
+      treePaneIds.add(node.paneId);
+      return;
+    }
+    if (
+      node.kind !== "split" ||
+      (node.axis !== "horizontal" && node.axis !== "vertical") ||
+      !Number.isFinite(node.weight) ||
+      node.weight <= 0 ||
+      !Array.isArray(node.children) ||
+      node.children.length < 2
+    ) {
+      throw new Error(
+        `Onirigiri layout has a malformed split tree branch in ${column.columnId}`,
+      );
+    }
+    for (const child of node.children) {
+      visit(child);
+    }
+  };
+  visit(column.splitTree);
+  if (treePaneIds.size !== occupiedPaneIds.size) {
+    throw new Error(
+      `Onirigiri layout split tree in ${column.columnId} does not cover all occupied cells`,
+    );
+  }
 }
 
 function assertLayoutColumnIdentity(

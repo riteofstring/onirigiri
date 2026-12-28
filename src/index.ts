@@ -41,6 +41,7 @@ export type {
   OnirigiriMinimapPlacement,
   OnirigiriPaneRenderState,
   OnirigiriPaneRenderer,
+  OnirigiriOverlayHosts,
   OnirigiriWorkspaceHandle,
   OnirigiriWorkspaceProps,
 } from "./workspace/onirigiri-workspace-types.js";

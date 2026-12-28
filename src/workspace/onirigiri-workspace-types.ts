@@ -86,6 +86,12 @@ export interface OnirigiriFocusPaneOptions {
   exitOverview?: boolean;
 }
 
+export interface OnirigiriOverlayHosts {
+  stage: HTMLElement | null;
+  worldSurface: HTMLElement | null;
+  minimap: HTMLElement | null;
+}
+
 export interface OnirigiriWorkspaceHandle {
   closePane(paneId: PaneId): Promise<boolean>;
   configurePane(paneId: PaneId, request: OpenPaneRequest): PaneId;
@@ -96,6 +102,8 @@ export interface OnirigiriWorkspaceHandle {
   focusPane(paneId: PaneId, options?: OnirigiriFocusPaneOptions): boolean;
   returnHome(): boolean;
   getLayout(): OnirigiriLayout;
+  getOverlayHosts(): OnirigiriOverlayHosts;
+  getPaneElement(paneId: PaneId): HTMLElement | null;
   getScene(): WorkspaceScene;
   getSnapshot(): WorkspaceLayoutSnapshot;
   openPane(request: OpenPaneRequest): PaneId;

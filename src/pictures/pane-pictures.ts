@@ -77,7 +77,8 @@ export class PanePictures extends PanePicturePresentation {
   protected async tick(): Promise<void> {
     if (!this.root || !this.captureEnabled()) return;
     if (this.busy || !this.pictureWorkAllowed()) {
-      this.wake(100);
+      const delay = this.nextWakeDelayMs();
+      if (delay !== null) this.wake(delay);
       return;
     }
     this.busy = true;
@@ -94,8 +95,93 @@ export class PanePictures extends PanePicturePresentation {
       this.active = null;
       this.busy = false;
       this.publish();
-      this.wake(100);
+      const delay = this.nextWakeDelayMs();
+      if (delay !== null) this.wake(delay);
     }
+  }
+
+  protected nextWakeDelayMs(): number | null {
+    if (
+      !this.root ||
+      !this.captureEnabled() ||
+      this.captureUnavailable !== null ||
+      !this.browserReady()
+    ) {
+      return null;
+    }
+    if (this.moving()) {
+      return null;
+    }
+    if (
+      this.busy ||
+      !this.interaction.canPreload() ||
+      !this.idle() ||
+      this.overviewPane !== null ||
+      this.preloader.paneId !== null ||
+      (!this.overview() && !this.activation.settled())
+    ) {
+      return 100;
+    }
+    if (
+      !this.isContinuous() &&
+      this.deviceReady &&
+      (this.candidates().length > 0 || this.hasPendingOverviewWork())
+    ) {
+      return 100;
+    }
+    if (this.hasPendingSuppliedWork() || this.hasPendingPreloadWork()) {
+      return 100;
+    }
+    const now = Date.now();
+    let soonestRetry = Infinity;
+    for (const attempt of this.attempts.values()) {
+      if (Number.isFinite(attempt.retryAt) && attempt.retryAt > now) {
+        soonestRetry = Math.min(soonestRetry, attempt.retryAt - now);
+      }
+    }
+    return Number.isFinite(soonestRetry)
+      ? Math.max(100, Math.min(soonestRetry, 5000))
+      : null;
+  }
+
+  protected hasPendingOverviewWork(): boolean {
+    if (!this.overview() || !this.configuration.captureMissingOverviewPictures) {
+      return false;
+    }
+    const view = this.root?.ownerDocument.defaultView;
+    if (!view) return false;
+    return this.configuration.items.some((item) =>
+      this.missingOverviewPicture(item, view),
+    );
+  }
+
+  protected hasPendingSuppliedWork(): boolean {
+    const resolver = this.configuration.resolver;
+    if (!resolver) return false;
+    for (const [id, pane] of this.configuration.panes) {
+      const supplied = resolver(pane);
+      if (supplied && !this.pictures.has(id)) return true;
+    }
+    return false;
+  }
+
+  protected hasPendingPreloadWork(): boolean {
+    if (!this.backgroundReady()) return false;
+    const margin = this.configuration.preloadMarginPanes ?? 0;
+    const all =
+      (this.configuration.preloadAllPanePictures ||
+        this.configuration.liveContent) &&
+      this.idle();
+    if (!margin && !all) return false;
+    const viewport = all
+      ? null
+      : (
+          this.root!.querySelector('[data-onirigiri-slot="stage"]') ??
+          this.root!
+        ).getBoundingClientRect();
+    return this.configuration.items.some(
+      (item) => this.preloadCandidate(item, viewport, margin).length > 0,
+    );
   }
 
   protected async acquireContent(): Promise<void> {

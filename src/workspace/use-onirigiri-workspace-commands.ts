@@ -118,6 +118,23 @@ export function useOnirigiriWorkspaceCommands({
       focusColumn: (edge) => store.focusColumn(edge, viewport),
       getLayout: () =>
         serializeWorkspaceLayout(store.toScene(), store.getSnapshot().cursor),
+      getOverlayHosts: () => {
+        const root = workspaceRef.current;
+        return {
+          stage: root?.querySelector<HTMLElement>('[data-onirigiri-slot="stage"]') ?? null,
+          worldSurface:
+            root?.querySelector<HTMLElement>('[data-onirigiri-world-surface="true"]') ?? null,
+          minimap: root?.querySelector<HTMLElement>('[data-onirigiri-slot="minimap"]') ?? null,
+        };
+      },
+      getPaneElement: (paneId) => {
+        const root = workspaceRef.current;
+        if (!root) return null;
+        for (const el of root.querySelectorAll<HTMLElement>('[data-onirigiri-slot="pane"]')) {
+          if (el.dataset.onirigiriPaneId === paneId) return el;
+        }
+        return null;
+      },
       getScene: () => store.toScene(),
       getSnapshot: () => store.getSnapshot(),
       openPane: (request) => store.openPane(request),
