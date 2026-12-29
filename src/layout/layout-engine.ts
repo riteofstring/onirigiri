@@ -236,21 +236,38 @@ export class WorkspaceLikeLayoutEngine
     );
     targetCell.paneId = paneId;
     targetCell.reserved = false;
-    if (targetColumn.splitTree) {
-      targetColumn.splitTree = {
-        axis: "vertical",
-        children: [
-          targetColumn.splitTree,
-          { kind: "pane", paneId, weight: targetCell.weight },
-        ],
-        kind: "split",
-        weight: 1,
-      };
+    if (targetColumn.splitTree || targetColumn.splitAxis === "horizontal") {
+      const prior = splitTreeForColumn(targetColumn);
+      if (prior) {
+        this.applyColumnSplitTree(targetColumn, {
+          axis: "vertical",
+          children: [prior, { kind: "pane", paneId, weight: targetCell.weight }],
+          kind: "split",
+          weight: 1,
+        });
+      }
     }
     this.movePaneStateToColumn(paneId, targetColumn.columnId);
     this.normalizeTransientCells(currentSourceColumn);
     this.removeEmptyColumns();
     return true;
+  }
+
+  private applyColumnSplitTree(
+    column: WorkspaceColumn,
+    tree: ReturnType<typeof splitTreeForColumn>,
+  ): void {
+    const meta = splitTreeMetadata(tree);
+    if (meta.splitTree) {
+      column.splitTree = meta.splitTree;
+    } else {
+      delete column.splitTree;
+    }
+    if (meta.splitAxis) {
+      column.splitAxis = meta.splitAxis;
+    } else {
+      delete column.splitAxis;
+    }
   }
 
   private clearSourceCellAndPruneSplitTree(
@@ -264,12 +281,7 @@ export class WorkspaceLikeLayoutEngine
       return;
     }
     const pruned = removeSplitTreeLeaf(column.splitTree, paneId);
-    if (pruned && pruned.kind === "split") {
-      column.splitTree = pruned;
-    } else {
-      delete column.splitTree;
-      delete column.splitAxis;
-    }
+    this.applyColumnSplitTree(column, pruned);
   }
 
   private materializePaneMoveDestination(
@@ -501,17 +513,18 @@ export class WorkspaceLikeLayoutEngine
     };
     this.paneById.set(pane.paneId, pane);
     const weight = normalizedPaneWeight(request.weight ?? 1);
+    const priorTree =
+      targetColumn.splitTree || targetColumn.splitAxis === "horizontal"
+        ? splitTreeForColumn(targetColumn)
+        : null;
     this.appendPaneCell(targetColumn, pane.paneId, { weight });
-    if (targetColumn.splitTree) {
-      targetColumn.splitTree = {
+    if (priorTree) {
+      this.applyColumnSplitTree(targetColumn, {
         axis: "vertical",
-        children: [
-          targetColumn.splitTree,
-          { kind: "pane", paneId: pane.paneId, weight },
-        ],
+        children: [priorTree, { kind: "pane", paneId: pane.paneId, weight }],
         kind: "split",
         weight: 1,
-      };
+      });
     }
     return pane.paneId;
   }
@@ -1044,17 +1057,7 @@ export class WorkspaceLikeLayoutEngine
         createdPaneId,
         direction === "up" ? "above" : "below",
       );
-      const meta = splitTreeMetadata(updated);
-      if (meta.splitTree) {
-        column.splitTree = meta.splitTree;
-      } else {
-        delete column.splitTree;
-      }
-      if (meta.splitAxis) {
-        column.splitAxis = meta.splitAxis;
-      } else {
-        delete column.splitAxis;
-      }
+      this.applyColumnSplitTree(column, updated);
     }
     if (viewport && heights) {
       const [upper, lower] =
