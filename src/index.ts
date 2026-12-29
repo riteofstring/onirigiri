@@ -54,6 +54,15 @@ export type {
 } from "./workspace/onirigiri-pane-link.js";
 
 export { WorkspaceLikeLayoutEngine as OnirigiriLayoutEngine } from "./layout/layout-engine.js";
+export {
+  insertPaneIntoSplitTree,
+  pruneSplitTree,
+  replacePaneInSplitTree,
+  splitTreeForColumn,
+  splitTreeLeafWeights,
+  splitTreeMetadata,
+  type SplitInsertPosition,
+} from "./layout/split-tree-ops.js";
 export { WorkspaceLayoutStore as OnirigiriLayoutStore } from "./state/layout-store.js";
 export {
   assertOnirigiriLayout,

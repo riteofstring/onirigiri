@@ -594,6 +594,15 @@ function assertLayoutColumnSplitTree(column: WorkspaceColumn): void {
       `Onirigiri layout split tree in ${column.columnId} does not cover all occupied cells`,
     );
   }
+  if (
+    column.splitAxis === "horizontal" &&
+    column.splitTree.kind === "split" &&
+    column.splitTree.axis !== "horizontal"
+  ) {
+    throw new Error(
+      `Onirigiri layout column ${column.columnId} has splitAxis "horizontal" disagreeing with splitTree root axis`,
+    );
+  }
 }
 
 function assertLayoutColumnIdentity(

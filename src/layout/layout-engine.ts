@@ -1,6 +1,11 @@
 import { columnSlotIndex } from "./column-slots.js";
 import { WorkspaceLayoutEngineBase } from "./layout-engine-base.js";
 import {
+  insertPaneIntoSplitTree,
+  splitTreeForColumn,
+  splitTreeMetadata,
+} from "./split-tree-ops.js";
+import {
   clamp,
   effectiveSplitTree,
   gridColumnRangeAt,
@@ -58,7 +63,6 @@ import type {
   WorkspaceGridCursorRenderItem,
   WorkspaceGridOrigin,
   WorkspaceFocusAnchor,
-  WorkspaceSplitNode,
   WorkspaceFocusCamera,
   WorkspaceFocusPlacement,
   WorkspacePane,
@@ -1026,49 +1030,30 @@ export class WorkspaceLikeLayoutEngine
       viewport && this.options.keepHeightWhenSplitting
         ? this.fixFlexibleColumnHeights(column, viewport)
         : undefined;
+    const wasHorizontalOrTree =
+      Boolean(column.splitTree) || column.splitAxis === "horizontal";
+    const priorTree = wasHorizontalOrTree ? splitTreeForColumn(column) : null;
     const createdPaneId = this.openPane({
       columnId: column.columnId,
     });
     this.insertPaneBesideSource(createdPaneId, source, direction);
-    if (column.splitTree) {
-      const withoutCreated = removeSplitTreeLeaf(column.splitTree, createdPaneId);
-      if (withoutCreated) {
-        const insertBeside = (node: WorkspaceSplitNode): WorkspaceSplitNode => {
-          if (node.kind === "pane") {
-            if (node.paneId !== paneId) return node;
-            const added: WorkspaceSplitNode = { kind: "pane", paneId: createdPaneId, weight: 1 };
-            return {
-              kind: "split",
-              axis: "vertical",
-              weight: node.weight,
-              children:
-                direction === "up"
-                  ? [added, { ...node, weight: 1 }]
-                  : [{ ...node, weight: 1 }, added],
-            };
-          }
-          if (node.axis === "vertical") {
-            const idx = node.children.findIndex(
-              (child) => child.kind === "pane" && child.paneId === paneId,
-            );
-            if (idx >= 0) {
-              const targetChild = node.children[idx]!;
-              const added: WorkspaceSplitNode = {
-                kind: "pane",
-                paneId: createdPaneId,
-                weight: targetChild.weight,
-              };
-              const nextChildren = [...node.children];
-              nextChildren.splice(direction === "up" ? idx : idx + 1, 0, added);
-              return { ...node, children: nextChildren };
-            }
-          }
-          return { ...node, children: node.children.map(insertBeside) };
-        };
-        const updated = insertBeside(withoutCreated);
-        if (updated.kind === "split") {
-          column.splitTree = updated;
-        }
+    if (priorTree) {
+      const updated = insertPaneIntoSplitTree(
+        priorTree,
+        paneId,
+        createdPaneId,
+        direction === "up" ? "above" : "below",
+      );
+      const meta = splitTreeMetadata(updated);
+      if (meta.splitTree) {
+        column.splitTree = meta.splitTree;
+      } else {
+        delete column.splitTree;
+      }
+      if (meta.splitAxis) {
+        column.splitAxis = meta.splitAxis;
+      } else {
+        delete column.splitAxis;
       }
     }
     if (viewport && heights) {
